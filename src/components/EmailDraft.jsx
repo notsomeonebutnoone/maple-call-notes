@@ -1,26 +1,33 @@
 import React from 'react';
-import { Mail, RotateCcw } from 'lucide-react';
-import { Card, Eyebrow, Button, CopyButton } from './ui.jsx';
+import { RotateCcw } from 'lucide-react';
+import { Panel, Section, Button, CopyButton } from './ui.jsx';
 import { emailText } from '../lib/exporters.js';
 
 export default function EmailDraft({ result, body, edited, onEdit, onReset }) {
   const e = result.email;
+  const rows = [['To', e.to.join(', ') || 'Add recipients'], ['Cc', e.cc.join(', ') || 'None'], ['Subject', e.subject]];
   return (
-    <Card className="p-5 sm:p-6" id="email">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Eyebrow icon={Mail}>Follow-up email</Eyebrow>
-        <div className="flex flex-wrap gap-2">
-          {edited && <Button icon={RotateCcw} onClick={onReset}>Regenerate</Button>}
-          <CopyButton getText={() => emailText(result, body)} label="Copy email" />
-        </div>
-      </div>
-      <dl className="mb-4 grid grid-cols-[4.5rem_minmax(0,1fr)] gap-y-1.5 text-sm">
-        <dt className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">To</dt><dd className="text-white/80">{e.to.join(', ') || 'Add recipients'}</dd>
-        <dt className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Cc</dt><dd className="text-white/80">{e.cc.join(', ') || 'None'}</dd>
-        <dt className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/35">Subject</dt><dd className="text-white/80">{e.subject}</dd>
-      </dl>
-      <label htmlFor="email-body" className="mb-1 block text-[9px] font-bold uppercase tracking-[0.18em] text-white/40">Draft. Edit freely; it never commits the founder to undecided items.</label>
-      <textarea id="email-body" value={body} onChange={(ev) => onEdit(ev.target.value)} className="min-h-[28rem] w-full resize-y rounded-xl border border-white/10 bg-black/30 p-4 text-[15px] leading-relaxed text-white/90 outline-none focus:border-amber-400/50" />
-    </Card>
+    <Section
+      id="email"
+      title="Follow-up email"
+      meta="Commits only to what we owe. Open asks go under “we’ll come back to you”."
+      actions={<>
+        {edited && <Button icon={RotateCcw} variant="ghost" onClick={onReset}>Regenerate</Button>}
+        <CopyButton getText={() => emailText(result, body)} label="Copy" variant="ghost" />
+      </>}
+    >
+      <Panel className="overflow-hidden">
+        <dl>
+          {rows.map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[4.5rem_minmax(0,1fr)] border-b border-line px-4 py-2.5 text-[13px]">
+              <dt className="text-muted">{k}</dt><dd className="text-ink">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <label htmlFor="email-body" className="sr-only">Email body</label>
+        <textarea id="email-body" value={body} onChange={(ev) => onEdit(ev.target.value)} className="block min-h-[30rem] w-full resize-y bg-transparent p-4 text-base leading-[1.6] text-ink outline-none sm:text-[14px]" />
+        {edited && <p className="border-t border-line px-4 py-2 text-xs text-muted">Edited by you. Changing the notes resets it.</p>}
+      </Panel>
+    </Section>
   );
 }

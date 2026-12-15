@@ -1,43 +1,71 @@
 @import "tailwindcss";
 
-/* Same base as Readimentary: black canvas, #121212 cards, amber #FFB800 accent, teal secondary. */
+/* Maple call-notes design tokens. Every colour lives here; components use the names, never hex.
+   Product register: dark, dense, one accent (maple red) used only for the primary action. */
+@theme {
+  --color-bg: #161616;
+  --color-sidebar: #171717;
+  --color-panel: #1b1b1c;
+  --color-raised: #1e1f23;
+  --color-active: #2b2b2b;
+  --color-line: #262628;
+  --color-line-strong: #333336;
+  --color-ink: #ededed;
+  --color-soft: #b4b4b8;
+  --color-muted: #8a8a8f;
+  --color-faint: #5f5f64;
+  --color-accent: #c8411f;
+  --color-accent-hover: #d64d2a;
+
+  --color-t-grey: #8a8a8f;
+  --color-t-green: #1eae60;
+  --color-t-sky: #4ea3e0;
+  --color-t-amber: #e0a63a;
+  --color-t-orange: #e0763a;
+  --color-t-red: #e5534b;
+  --color-t-teal: #2fb5a5;
+  --color-t-slate: #8b9bb4;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --ease-out-expo: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 :root { color-scheme: dark; }
-html { scroll-behavior: smooth; scroll-padding-top: 96px; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
 body {
   margin: 0;
-  background-color: #050505;
-  color: #fff;
-  min-height: 100vh;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
-#root { width: 100%; min-height: 100vh; }
+#root { min-height: 100vh; }
+h1, h2, h3 { text-wrap: balance; }
+.num { font-variant-numeric: tabular-nums; }
 
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #000; }
-::-webkit-scrollbar-thumb { background: #222; border-radius: 10px; }
-::-webkit-scrollbar-thumb:hover { background: #333; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-line-strong); border-radius: 8px; }
 
-* { transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-button { transition: transform 0.2s, filter 0.2s, background-color 0.2s, border-color 0.2s, color 0.2s; }
-button:hover:not(:disabled) { filter: brightness(1.1); }
-button:active:not(:disabled) { transform: scale(0.98); transition-duration: 0.1s; }
-:focus-visible { outline: 2px solid #FFB800; outline-offset: 2px; }
+/* Motion has one job here: confirm a press or a hover. 150ms, ease-out. */
+button, a, select, input, textarea { transition: background-color 150ms var(--ease-out-expo), border-color 150ms var(--ease-out-expo), color 150ms var(--ease-out-expo), transform 150ms var(--ease-out-expo); }
+button:active:not(:disabled) { transform: scale(0.96); }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; border-radius: 6px; }
 
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-.fade-up { animation: fadeInUp .45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-
-.k-context { background: rgba(255,255,255,.08); color: rgba(255,255,255,.8); }
-.k-owe { background: #2dd4bf; color: #04201d; }
-.k-owe-them { background: rgba(45,212,191,.35); color: #e6fffb; }
-.k-decision { background: #FFB800; color: #1a1200; }
-.k-gate { background: #ef4444; color: #fff; }
-.k-meet { background: #38bdf8; color: #04182a; }
-.k-rule { background: #a78bfa; color: #160b33; }
-.k-unplaced { background: repeating-linear-gradient(135deg, #ef4444 0 8px, #7f1d1d 8px 16px); color: #fff; }
+/* Tones: tinted fill + same-hue 1px border + light text. Used for status chips and line kinds. */
+.tone { --c: var(--color-t-grey); background: color-mix(in srgb, var(--c) 13%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); color: color-mix(in srgb, var(--c) 62%, white); }
+.dot { --c: var(--color-t-grey); background: var(--c); }
+.t-grey { --c: var(--color-t-grey); } .t-green { --c: var(--color-t-green); } .t-sky { --c: var(--color-t-sky); }
+.t-amber { --c: var(--color-t-amber); } .t-orange { --c: var(--color-t-orange); } .t-red { --c: var(--color-t-red); }
+.t-teal { --c: var(--color-t-teal); } .t-slate { --c: var(--color-t-slate); }
+.dot.flag { background: transparent; border: 1.5px dashed var(--color-t-red); }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .fade-up { animation: none; }
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; }
+  button:active:not(:disabled) { transform: none; }
 }

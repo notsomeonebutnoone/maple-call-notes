@@ -1,60 +1,63 @@
 import React from 'react';
-import { ScanLine } from 'lucide-react';
-import { Card, Eyebrow } from './ui.jsx';
-
-export const KINDS = [
-  ['context', 'Context for the email'],
-  ['owe', 'We owe'],
-  ['owe-them', 'They owe'],
-  ['decision', 'Founder decision'],
-  ['gate', 'Gate or risk'],
-  ['meet', 'Meeting'],
-  ['rule', 'Standing rule'],
-  ['unplaced', 'Couldn’t place, flagged'],
-];
-const label = Object.fromEntries(KINDS);
+import { Panel, Section, Meter } from './ui.jsx';
+import { KINDS, KIND } from '../lib/tones.js';
 
 export default function CoverageMap({ result, hovered, onHover, onPick }) {
   const n = result.clauses.length;
   const captured = n - result.dropped.length;
+  const parts = result.clauses.map((c) => ({ id: c.id, ...(KIND[c.kind] || KIND.unplaced) }));
+  const flagged = result.clauses.filter((c) => c.kind === 'unplaced').length;
   return (
-    <Card className="p-5 sm:p-6">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <Eyebrow icon={ScanLine} tone="text-teal-400">Coverage check</Eyebrow>
-        <span className="text-[9px] uppercase tracking-[0.2em] text-white/35">every line → an output</span>
-      </div>
-      <div className="flex items-baseline gap-3">
-        <strong className="text-5xl font-black tracking-tight">{captured}<span className="text-white/30">/{n}</span></strong>
-        <span className="text-xs uppercase tracking-[0.2em] text-white/45">lines captured</span>
-      </div>
-      {n === 0 ? (
-        <p className="mt-6 rounded-xl border border-dashed border-white/15 p-6 text-sm text-white/45">Paste notes on the left and each line shows up here with where it went.</p>
-      ) : (
-        <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
-          {result.clauses.map((c, i) => (
-            <button
-              type="button"
-              key={c.id}
-              title={c.text}
-              onMouseEnter={() => onHover([c.id])}
-              onMouseLeave={() => onHover([])}
-              onFocus={() => onHover([c.id])}
-              onBlur={() => onHover([])}
-              onClick={() => onPick(c.id)}
-              className={`fade-up k-${c.kind || 'unplaced'} rounded-xl border-2 p-3 text-left text-xs leading-snug ${hovered.includes(c.id) ? 'border-white -translate-y-0.5' : 'border-transparent'}`}
-              style={{ animationDelay: `${i * 35}ms` }}
-            >
-              <b className="mb-1 block text-[9px] uppercase tracking-[0.18em] opacity-75">{c.id} · {label[c.kind || 'unplaced']}</b>
-              <span className="line-clamp-3 block">{c.text}</span>
-              <span className="mt-2 block text-[10px] font-bold opacity-80">→ {c.maps.join(', ') || 'nothing'}</span>
-            </button>
-          ))}
+    <Section
+      id="coverage"
+      title="Coverage"
+      meta="Every line of the notes, and where it went."
+    >
+      <Panel className="overflow-hidden">
+        <div className="px-4 pb-3 pt-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="num text-[28px] font-semibold leading-none tracking-[-0.02em]">
+              {captured}<span className="text-faint">/{n}</span>
+              <span className="ml-2 text-[13px] font-normal tracking-normal text-muted">lines captured</span>
+            </p>
+            <span className={`text-xs ${flagged ? 'text-t-red' : 'text-muted'}`}>{n === 0 ? 'Waiting for notes' : flagged ? `${flagged} flagged for review` : 'Nothing dropped'}</span>
+          </div>
+          <Meter parts={parts} className="mt-3" />
         </div>
-      )}
-      <div className="mt-5 flex h-2 overflow-hidden rounded-full">{KINDS.map(([k]) => <span key={k} className={`k-${k} flex-1`} />)}</div>
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-white/45">
-        {KINDS.map(([k, l]) => <span key={k} className="flex items-center gap-1.5"><i className={`k-${k} inline-block h-2.5 w-2.5 rounded-sm`} />{l}</span>)}
-      </div>
-    </Card>
+        {n === 0 ? (
+          <p className="m-4 mt-0 rounded-lg border border-dashed border-line-strong p-6 text-center text-[13px] text-muted">Paste notes and each line shows up here with where it went.</p>
+        ) : (
+          <ol className="max-h-[26rem] overflow-y-auto border-t border-line">
+            {result.clauses.map((c) => {
+              const k = KIND[c.kind] || KIND.unplaced;
+              const lit = hovered.includes(c.id);
+              return (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onMouseEnter={() => onHover([c.id])}
+                    onMouseLeave={() => onHover([])}
+                    onFocus={() => onHover([c.id])}
+                    onBlur={() => onHover([])}
+                    onClick={() => onPick(c.id)}
+                    className={`grid w-full grid-cols-[10px_2.25rem_minmax(0,1fr)] items-start gap-x-2.5 border-b border-line px-4 py-2.5 text-left last:border-b-0 hover:bg-raised ${lit ? 'bg-raised' : ''}`}
+                  >
+                    <span className={`dot ${k.tone} mt-[7px] h-2 w-2 rounded-full`} aria-hidden="true" />
+                    <span className="num pt-px font-mono text-[11px] text-faint">{c.id}</span>
+                    <span className="min-w-0">
+                      <span className="line-clamp-2 text-[13px] text-ink">{c.text}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted">{k.label} · {c.maps.join(', ') || 'nothing'}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-line px-4 py-3 text-xs text-muted">
+          {KINDS.map(([k, l, tone]) => <span key={k} className="flex items-center gap-1.5"><i className={`dot ${tone} inline-block h-2 w-2 rounded-full`} />{l}</span>)}
+        </div>
+      </Panel>
+    </Section>
   );
 }

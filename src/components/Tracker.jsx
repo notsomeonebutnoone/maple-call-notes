@@ -1,49 +1,48 @@
 import React, { useState } from 'react';
-import { Download } from 'lucide-react';
-import { Card, Button, CopyButton, SectionTitle } from './ui.jsx';
+import { Download, ChevronDown } from 'lucide-react';
+import { Panel, Section, Button, CopyButton, Ref } from './ui.jsx';
 import { statusOf, trackerMarkdown, trackerCsv, download, slug } from '../lib/exporters.js';
+import { STATUS_TONE } from '../lib/tones.js';
 
 export const STATUSES = ['Open', 'Waiting', 'Needs decision', 'Needs owner', 'Blocked', 'Scheduled', 'Ongoing', 'Noted', 'Done'];
-const tone = {
-  Open: 'border-white/15 text-white/80',
-  Waiting: 'border-teal-400/40 text-teal-300',
-  'Needs decision': 'border-amber-400/50 text-amber-300',
-  Blocked: 'border-red-500/50 text-red-300',
-  Scheduled: 'border-sky-400/40 text-sky-300',
-  Ongoing: 'border-violet-400/40 text-violet-300',
-  Done: 'border-white/10 text-white/35 line-through',
-};
-const FILTERS = ['All', 'Open', 'Waiting', 'Needs decision', 'Blocked'];
+const FILTERS = ['All', 'Open', 'Waiting', 'Needs decision', 'Blocked', 'Done'];
 
 export default function Tracker({ result, statuses, onStatus, hovered, onHover }) {
   const [filter, setFilter] = useState('All');
   const rows = result.items.filter((i) => filter === 'All' || statusOf(i, statuses) === filter);
+  const count = (f) => (f === 'All' ? result.items.length : result.items.filter((i) => statusOf(i, statuses) === f).length);
   return (
-    <div className="mb-6">
-      <SectionTitle
-        id="tracker"
-        title="Tracker"
-        kicker={`${result.client ? `${result.client}${result.topic ? `, ${result.topic}` : ''}. ` : ''}Every item keeps the note lines it came from. Hover a row to light them up.`}
-        right={<>
-          <CopyButton getText={() => trackerMarkdown(result, statuses)} label="Copy table" />
-          <Button icon={Download} onClick={() => download(`maple-${slug(result.client)}-tracker.csv`, trackerCsv(result, statuses), 'text/csv')}>CSV</Button>
-        </>}
-      />
-      <div className="mb-4 flex flex-wrap gap-2">
-        {FILTERS.map((f) => {
-          const count = f === 'All' ? result.items.length : result.items.filter((i) => statusOf(i, statuses) === f).length;
-          return (
-            <button key={f} type="button" onClick={() => setFilter(f)} className={`min-h-10 rounded-xl border px-3 text-[10px] font-bold uppercase tracking-[0.15em] ${filter === f ? 'border-amber-400/50 bg-amber-400/10 text-amber-300' : 'border-white/10 text-white/45 hover:text-white'}`}>
-              {f} <span className="ml-1 opacity-60">{count}</span>
-            </button>
-          );
-        })}
+    <Section
+      id="tracker"
+      title="Tracker"
+      meta="Each item keeps the note lines it came from. Hover a row to see them."
+      actions={<>
+        <CopyButton getText={() => trackerMarkdown(result, statuses)} label="Copy table" variant="ghost" />
+        <Button icon={Download} variant="ghost" onClick={() => download(`maple-${slug(result.client)}-tracker.csv`, trackerCsv(result, statuses), 'text/csv')}>CSV</Button>
+      </>}
+    >
+      <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
+        {FILTERS.map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={filter === f}
+            onClick={() => setFilter(f)}
+            className={`inline-flex h-8 items-center overflow-hidden rounded-full text-xs ring-1 ${filter === f ? 'bg-active text-ink ring-line-strong' : 'text-muted ring-line hover:text-ink'}`}
+          >
+            <span className="px-3">{f}</span>
+            <span className="num h-full border-l border-line px-2.5 leading-8 text-faint">{count(f)}</span>
+          </button>
+        ))}
       </div>
-      <Card className="overflow-hidden">
+      <Panel className="overflow-hidden">
+        <div className="hidden grid-cols-[3rem_minmax(0,1fr)_9rem_10.5rem_9.5rem] gap-4 border-b border-line px-4 py-2.5 text-xs text-muted md:grid">
+          <span>#</span><span>Item</span><span>Owner</span><span>Due</span><span>Status</span>
+        </div>
         {rows.length === 0 ? (
-          <p className="p-6 text-sm text-white/45">{result.items.length ? 'Nothing with this status.' : 'Paste notes to build the tracker.'}</p>
+          <p className="p-6 text-center text-[13px] text-muted">{result.items.length ? 'Nothing with this status.' : 'Paste notes to build the tracker.'}</p>
         ) : (
-          <ul className="divide-y divide-white/10">
+          <ul>
             {rows.map((i) => {
               const st = statusOf(i, statuses);
               const lit = i.src.some((s) => hovered.includes(s));
@@ -53,31 +52,39 @@ export default function Tracker({ result, statuses, onStatus, hovered, onHover }
                   key={i.id}
                   onMouseEnter={() => onHover(i.src)}
                   onMouseLeave={() => onHover([])}
-                  className={`grid gap-3 p-4 sm:grid-cols-[3rem_minmax(0,1fr)_9rem_11rem_10rem] sm:items-center sm:px-5 ${lit ? 'bg-amber-400/[0.06]' : ''}`}
+                  className={`grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 last:border-b-0 md:min-h-11 md:grid-cols-[3rem_minmax(0,1fr)_9rem_10.5rem_9.5rem] md:items-center md:gap-4 ${lit ? 'bg-raised' : 'hover:bg-raised'}`}
                 >
-                  <span className="text-xs font-black text-white/35">{i.id}</span>
-                  <div>
-                    <b className="block text-sm font-bold text-white">{i.title}</b>
-                    <span className="mt-1 block text-[11px] text-white/40">
-                      {i.type}{extra.length ? ` · ${extra.join(' · ')}` : ''} · from {i.src.map((s) => <span key={s} className="ml-1 rounded border border-white/10 px-1 text-[10px] font-bold text-teal-300">{s}</span>)}
-                    </span>
+                  <span className="num font-mono text-[11px] text-faint">{i.id}</span>
+                  <div className="min-w-0">
+                    <p className="text-[14px] text-ink">{i.title}</p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                      <span>{[i.type, ...extra].join(' · ')}</span>
+                      <span className="flex gap-1">{i.src.map((s) => <Ref key={s} id={s} />)}</span>
+                    </p>
                   </div>
-                  <span className="text-sm text-white/75"><span className="mr-2 text-[9px] uppercase tracking-[0.18em] text-white/30 sm:hidden">Owner</span>{i.owner}</span>
-                  <span className="text-sm text-white/75"><span className="mr-2 text-[9px] uppercase tracking-[0.18em] text-white/30 sm:hidden">Due</span>{i.due}</span>
-                  <select
-                    aria-label={`Status of ${i.id}`}
-                    value={st}
-                    onChange={(e) => onStatus(i, e.target.value)}
-                    className={`min-h-10 w-full rounded-xl border bg-black/40 px-2 text-xs font-bold outline-none ${tone[st] || tone.Open}`}
-                  >
-                    {STATUSES.map((s) => <option key={s} className="bg-[#121212] text-white no-underline">{s}</option>)}
-                  </select>
+                  <span className="col-start-2 text-[13px] text-soft md:col-start-auto"><span className="mr-1.5 text-muted md:hidden">Owner</span>{i.owner}</span>
+                  <span className="num col-start-2 text-[13px] text-soft md:col-start-auto"><span className="mr-1.5 text-muted md:hidden">Due</span>{i.due}</span>
+                  <label className="relative col-start-2 block md:col-start-auto">
+                    <span className="sr-only">Status of {i.id}</span>
+                    <select
+                      value={st}
+                      onChange={(e) => onStatus(i, e.target.value)}
+                      className={`tone ${STATUS_TONE[st] || 't-grey'} h-7 w-full cursor-pointer appearance-none rounded-full pl-3 pr-7 text-xs font-medium outline-none`}
+                    >
+                      {STATUSES.map((s) => <option key={s} className="bg-panel text-ink">{s}</option>)}
+                    </select>
+                    <ChevronDown size={13} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 opacity-70" aria-hidden="true" />
+                  </label>
                 </li>
               );
             })}
           </ul>
         )}
-      </Card>
-    </div>
+        <div className="num flex flex-wrap gap-x-5 gap-y-1 border-t border-line px-4 py-2.5 text-xs text-muted">
+          <span>{result.items.length} items</span>
+          {['Needs decision', 'Waiting', 'Blocked'].map((s) => <span key={s}>{count(s)} {s.toLowerCase()}</span>)}
+        </div>
+      </Panel>
+    </Section>
   );
 }
