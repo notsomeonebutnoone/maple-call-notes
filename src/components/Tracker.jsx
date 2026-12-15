@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { Card, Button, CopyButton, SectionTitle } from './ui.jsx';
 import { statusOf, trackerMarkdown, trackerCsv, download, slug } from '../lib/exporters.js';
 
-export const STATUSES = ['Open', 'Waiting', 'Needs decision', 'Blocked', 'Scheduled', 'Ongoing', 'Done'];
+export const STATUSES = ['Open', 'Waiting', 'Needs decision', 'Needs owner', 'Blocked', 'Scheduled', 'Ongoing', 'Noted', 'Done'];
 const tone = {
   Open: 'border-white/15 text-white/80',
   Waiting: 'border-teal-400/40 text-teal-300',

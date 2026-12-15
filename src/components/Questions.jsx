@@ -3,7 +3,7 @@ import { MessageCircleQuestion } from 'lucide-react';
 import { Card, Eyebrow, CopyButton } from './ui.jsx';
 import { questionsText } from '../lib/exporters.js';
 
-const kindLabel = { scope: 'Scope & price', owner: 'Owner', dep: 'Dependency', date: 'Date', risk: 'Risk', unplaced: 'Unclear line', sender: 'Process' };
+const kindLabel = { scope: 'Scope & price', owner: 'Owner', dep: 'Dependency', date: 'Date', risk: 'Risk', unplaced: 'Unclear line', sender: 'Process', confirm: 'Confirm' };
 
 export default function Questions({ result, lead, onHover }) {
   return (

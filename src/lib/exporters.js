@@ -6,10 +6,13 @@ export const trackerMarkdown = (r, statuses) =>
     .map((i) => '| ' + [i.id, i.title, i.type, i.owner, i.due, statusOf(i, statuses), i.src.join(' ')].map((x) => String(x).replace(/\|/g, '/')).join(' | ') + ' |')
     .join('\n');
 
+// Spreadsheet apps run cells that start with = + - @ as formulas, so those get a leading quote.
+export const csvSafe = (x) => { const v = String(x ?? ''); return /^[=+\-@\t\r]/.test(v) ? "'" + v : v; };
+
 export const trackerCsv = (r, statuses) =>
   [['#', 'Item', 'Type', 'Owner', 'Due', 'Status', 'From lines']]
     .concat(r.items.map((i) => [i.id, i.title, i.type, i.owner, i.due, statusOf(i, statuses), i.src.join(' ')]))
-    .map((row) => row.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(','))
+    .map((row) => row.map((x) => `"${csvSafe(x).replace(/"/g, '""')}"`).join(','))
     .join('\n');
 
 export const emailText = (r, body) =>
