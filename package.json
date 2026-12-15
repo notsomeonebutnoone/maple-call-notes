@@ -1,0 +1,26 @@
+{
+  "name": "maple-call-notes",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Turn raw client call notes into a tracker, a follow-up email and questions for the founder, with a coverage check so nothing gets dropped.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "lucide-react": "^0.562.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.18",
+    "@vitejs/plugin-react": "^5.1.1",
+    "tailwindcss": "^4.1.18",
+    "vite": "^7.2.4",
+    "vitest": "^3.2.4"
+  }
+}
