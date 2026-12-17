@@ -576,8 +576,41 @@ const capF = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 
 // 6. email: commits only to what we owe; decisions are "we'll come back to you".
 // Exported so the app can rebuild it after tracker rows are edited.
-export function buildEmail(r, items = r.items) {
+// Five tones over the same facts. Tones change wording and how much context goes with each item,
+// never which items appear: every live item lands in every tone (tested).
+export const TONES = [
+  ['concise', 'Concise', 'Short and to the point'],
+  ['standard', 'Standard', 'Plain and warm'],
+  ['detailed', 'Detailed', 'Owner, date and status on every item'],
+  ['formal', 'Formal', 'No contractions, formal sign-off'],
+  ['friendly', 'Friendly', 'Relaxed and upbeat'],
+];
+const TONE = {
+  standard: { hi: 'Hi', agreed: 'What we agreed:', us: 'From us:', them: 'From your side:', later: 'We’ll come back to you on:', dropped: 'Noted:', next: 'Next check-in', bye: 'Best,' },
+  concise: { hi: 'Hi', agreed: 'Agreed:', us: 'Us:', them: 'You:', later: 'Open on our side:', dropped: 'Dropped:', next: 'Next', bye: 'Thanks,' },
+  detailed: { hi: 'Hi', agreed: 'What we agreed:', us: 'From us:', them: 'From your side:', later: 'We’ll come back to you on:', dropped: 'Noted:', next: 'Next check-in', bye: 'Best,' },
+  formal: { hi: 'Dear', agreed: 'Agreed points:', us: 'Our actions:', them: 'Actions on your side:', later: 'Items we will revert on:', dropped: 'Noted:', next: 'Next meeting', bye: 'Kind regards,' },
+  friendly: { hi: 'Hi', agreed: 'What we landed on:', us: 'On our end:', them: 'On your end:', later: 'Still working out:', dropped: 'Off the list:', next: 'Next catch-up', bye: 'Cheers,' },
+};
+// Formal tone: every contraction is written out, whichever apostrophe the notes used.
+const NOT = { don: 'do not', doesn: 'does not', didn: 'did not', can: 'cannot', won: 'will not', isn: 'is not', aren: 'are not', wasn: 'was not', weren: 'were not', haven: 'have not', hasn: 'has not', couldn: 'could not', shouldn: 'should not', wouldn: 'would not' };
+const WILL = { ll: 'will', re: 'are', ve: 'have', m: 'am', d: 'would' };
+const keepCase = (from, to) => (from[0] === from[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to);
+const FORMAL = [
+  [/\b(don|doesn|didn|can|won|isn|aren|wasn|weren|haven|hasn|couldn|shouldn|wouldn)[’']t\b/gi, (m, w) => keepCase(w, NOT[w.toLowerCase()])],
+  [/\b(I|we|you|they|he|she|it|that|there|who|what)[’'](ll|re|ve|m|d)\b/gi, (m, w, c) => `${w === 'i' ? 'I' : w} ${WILL[c.toLowerCase()]}`],
+  [/\blet[’']s\b/gi, (m) => keepCase(m, 'let us')],
+  [/\b(it|that|there|here|who|what|he|she)[’']s\b/gi, (m, w) => `${w} is`],
+  [/Getting these early lets us lock the\b/g, 'Receiving these early will allow us to finalise the'],
+  [/\bCould you confirm\b/g, 'Could you please confirm'], [/\bcould you confirm\b/g, 'could you please confirm'],
+];
+const formalize = (line) => FORMAL.reduce((t, [a, b]) => t.replace(a, b), line).replace(/\bGlad the (.+?) landed well\./, 'We were pleased that the $1 was well received.');
+
+export function buildEmail(r, items = r.items, opts = {}) {
   const { people, toKeys, ccKeys, day, opener, topic: tp, client, me, us, lead, subject: subj } = r.ctx;
+  const tone = TONE[opts.tone] ? opts.tone : 'standard';
+  const T = TONE[tone];
+  const short = tone === 'concise', detail = tone === 'detailed';
   const cap = capF;
   const nm = (k) => (k === '#lead' ? lead : k === '#us' ? us : k === '#unclear' ? 'Unclear' : people[k] ? people[k].name : k);
   const live = items.filter((i) => i.status !== 'Done' || i.type === 'Agreed');
@@ -590,37 +623,57 @@ export function buildEmail(r, items = r.items) {
   const dropped = live.filter((i) => i.dropped);
   const toN = toKeys.filter((k) => !ccKeys.includes(k) && people[k]);
   const nameRole = (k) => (people[k].full || people[k].name) + (people[k].role ? ' (' + people[k].role + ')' : '') + (people[k].email ? ' <' + people[k].email + '>' : '');
+  const addr = (k) => ({ name: people[k].full || people[k].name, email: people[k].email || '' });
   const greet = toN.map((k) => people[k].name);
   const out = [];
   const topic = tp || 'project';
   const lower = (s) => String(s || '').charAt(0).toLowerCase() + String(s || '').slice(1);
   const whatOf = (i) => i.what || lower(i.title).replace(/^(send|share|deliver|prepare|draft|write|get|put together|build|create|revise|update)\s+/i, '');
-  out.push('Hi ' + (greet.length > 1 ? greet.slice(0, -1).join(', ') + ' and ' + greet[greet.length - 1] : greet[0] || 'there') + ',', '');
-  out.push('Thanks for the time' + (day ? ' on ' + day : '') + '. ' + (opener ? opener + ' ' : '') + 'Here’s a recap of the ' + topic + ' and who owns what, so nothing slips.', '');
-  if (agreed.length) { out.push('What we agreed:'); agreed.forEach((a) => out.push('- ' + cap(a.what || a.title.replace(/^Agreed:\s*/, '')) + '.')); out.push(''); }
-  if (weOwe.length) { out.push('From us:'); weOwe.forEach((w) => { const dep = w.blockedBy && items.find((i) => i.id === w.blockedBy && i.status !== 'Done'); const when = w.edited && w.due && !/^before next|^not given/i.test(w.due) ? ' by ' + w.due : ''; const wt = whatOf(w); out.push('- ' + cap(wt) + ': we’ll send ' + (/[^s]s$|\b(?:docs|notes|numbers|details|materials)$/i.test(wt) ? 'them' : 'it') + when + (dep ? ' once we have ' + (dep.what || 'your input').replace(/\btheir\b/i, 'the') : '') + '.'); }); out.push(''); }
+  const meta = (i) => (detail ? ['Owner: ' + (i.owner || 'not named'), 'Due: ' + (i.due || 'not given'), 'Status: ' + (i.status || 'Open')].join(' · ') : '');
+  const push = (line, i) => { out.push(line); if (detail && i) out.push('  ' + meta(i)); };
+  const names = greet.length > 1 ? greet.slice(0, -1).join(', ') + ' and ' + greet[greet.length - 1] : greet[0] || (tone === 'formal' ? 'all' : 'there');
+  out.push(T.hi + ' ' + names + ',', '');
+  if (short) out.push('Quick recap of the ' + topic + (day ? ' from ' + day : '') + '.', '');
+  else if (tone === 'formal') out.push('Thank you for your time' + (day ? ' on ' + day : '') + '. ' + (opener ? opener + ' ' : '') + 'Please find below a summary of the ' + topic + ' and the agreed responsibilities.', '');
+  else if (tone === 'friendly') out.push('Great talking with you' + (day ? ' on ' + day : '') + '! ' + (opener ? opener + ' ' : '') + 'Here’s a quick rundown of the ' + topic + ' and who’s on what.', '');
+  else out.push('Thanks for the time' + (day ? ' on ' + day : '') + '. ' + (opener ? opener + ' ' : '') + 'Here’s a recap of the ' + topic + ' and who owns what, so nothing slips.', '');
+  if (detail) {
+    const who = Object.keys(people).filter((k) => people[k] && !people[k].us && (toKeys.includes(k) || ccKeys.includes(k))).map((k) => nameRole(k).replace(/\s*<[^>]*>/, ''));
+    out.push('Call: ' + (day || 'date not given') + ' · ' + [...who, (lead || 'our founder') + ' (' + (us || 'our team') + ')'].join(', '), '');
+  }
+  if (agreed.length) { out.push(T.agreed); agreed.forEach((a) => out.push('- ' + cap(a.what || a.title.replace(/^Agreed:\s*/, '')) + '.')); out.push(''); }
+  if (weOwe.length) { out.push(T.us); weOwe.forEach((w) => { const dep = w.blockedBy && items.find((i) => i.id === w.blockedBy && i.status !== 'Done'); const when = w.edited && w.due && !/^before next|^not given/i.test(w.due) ? ' by ' + w.due : ''; const wt = whatOf(w); push('- ' + cap(wt) + ': we’ll send ' + (/[^s]s$|\b(?:docs|notes|numbers|details|materials)$/i.test(wt) ? 'them' : 'it') + when + (dep ? ' once we have ' + (dep.what || 'your input').replace(/\btheir\b/i, 'the') : '') + '.', w); }); out.push(''); }
   if (theyOwe.length || gates.length) {
-    out.push('From your side:');
+    out.push(T.them);
     theyOwe.forEach((x) => {
       const dep = weOwe.find((w) => w.blockedBy === x.id);
       const dated = (x.dates && x.dates.length) || (x.edited && x.due && !/^not given$/i.test(x.due));
-      out.push('- ' + (x.owner === 'Unclear' ? 'Could you confirm who will' : x.owner + ':') + ' ' + lower(x.title).replace(/\btheir\b/i, 'your') + (dated ? ', ' + x.due + (x.unsure ? ' (could you confirm?)' : '') : '') + (x.owner === 'Unclear' ? '?' : dated ? '.' : '. Could you confirm a date?') + (dep ? ' Getting these early lets us lock the ' + whatOf(dep).toLowerCase() + '.' : ''));
+      push('- ' + (x.owner === 'Unclear' ? 'Could you confirm who will' : x.owner + ':') + ' ' + lower(x.title).replace(/\btheir\b/i, 'your') + (dated ? ', ' + x.due + (x.unsure ? ' (could you confirm?)' : '') : '') + (x.owner === 'Unclear' ? '?' : dated ? '.' : '. Could you confirm a date?') + (dep && !short ? ' Getting these early lets us lock the ' + whatOf(dep).toLowerCase() + '.' : ''), x);
     });
-    gates.forEach((g) => out.push('- ' + cap(g.dept || 'review') + ': we’ll make sure ' + (g.dept || 'it') + ' has reviewed things before ' + (g.before || 'go-live') + '.' + (g.unknown ? ' ' + (g.raiser ? nm(g.raiser) + ', who' : 'Who') + ' should we work with on that review?' : '')));
+    gates.forEach((g) => push('- ' + cap(g.dept || 'review') + ': we’ll make sure ' + (g.dept || 'it') + ' has reviewed things before ' + (g.before || 'go-live') + '.' + (g.unknown ? ' ' + (g.raiser ? nm(g.raiser) + ', who' : 'Who') + ' should we work with on that review?' : ''), g));
     out.push('');
   }
-  if (decisions.length) { out.push('We’ll come back to you on:'); decisions.forEach((d) => out.push('- ' + cap(whatOf(d)) + ': ' + (d.price ? 'we’re looking at approach and cost and will follow up separately.' : d.scope ? 'noted as a new request; we’ll confirm whether it fits the current ' + (tp ? 'pilot' : 'scope') + ' and what it changes.' : 'we’ll follow up.'))); out.push(''); }
-  if (dropped.length) { out.push('Noted:'); dropped.forEach((d) => out.push('- ' + cap(d.what) + ' is no longer needed, so we’ll leave it out.')); out.push(''); }
+  if (decisions.length) { out.push(T.later); decisions.forEach((d) => push('- ' + cap(whatOf(d)) + ': ' + (short ? (d.price ? 'approach and cost to follow.' : d.scope ? 'new request, checking fit.' : 'to follow.') : d.price ? 'we’re looking at approach and cost and will follow up separately.' : d.scope ? 'noted as a new request; we’ll confirm whether it fits the current ' + (tp ? 'pilot' : 'scope') + ' and what it changes.' : 'we’ll follow up.'), d)); out.push(''); }
+  if (dropped.length) { out.push(T.dropped); dropped.forEach((d) => out.push('- ' + cap(d.what) + (short ? '.' : ' is no longer needed, so we’ll leave it out.'))); out.push(''); }
   if (meet) {
     const n = meet.dates ? meet.dates.length : 0;
     const when = meet.edited ? meet.due : n ? meet.dates.map((d) => d.label).join(' or ') : 'to be set';
     const said = (r.clauses || []).filter((c) => meet.src.includes(c.id)).map((c) => c.text).join(' ');
     const tm = !meet.edited && said.match(/\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i);
-    out.push('Next check-in: ' + when + (tm && !/\d\s*(am|pm)/i.test(when) ? ' at ' + tm[1].replace(/\s+/g, '').toLowerCase() : '') + '.' + (meet.confirmer ? ' ' + nm(meet.confirmer) + ', could you confirm ' + (n > 1 ? 'which works' : n ? 'that works' : 'a time') + '?' : '')); out.push('');
+    out.push(T.next + ': ' + when + (tm && !/\d\s*(am|pm)/i.test(when) ? ' at ' + tm[1].replace(/\s+/g, '').toLowerCase() : '') + '.' + (meet.confirmer ? ' ' + nm(meet.confirmer) + ', could you confirm ' + (n > 1 ? 'which works' : n ? 'that works' : 'a time') + '?' : '')); out.push('');
   }
-  out.push('Best,', me || '[your name]');
-  const subject = subj ? 'Re: ' + subj : (client ? client + ' ' : '') + (tp ? tp + ': ' : '') + 'recap and next steps';
-  return { to: toN.map(nameRole), cc: ccKeys.filter((k) => people[k]).map(nameRole), subject: cap(subject), body: out.join('\n') };
+  if (detail) {
+    const dated = live.filter((i) => i.dates && i.dates.length && i.type !== 'Meeting');
+    if (dated.length) { out.push('Dates at a glance:'); dated.forEach((i) => out.push('- ' + i.dates.map((d) => d.label).join(' or ') + ': ' + i.title + ' (' + (i.owner || 'not named') + ')')); out.push(''); }
+    out.push('If anything here doesn’t match your notes, reply and we’ll correct it.', '');
+  }
+  if (tone === 'friendly') out.push('Shout if I missed anything.', '');
+  out.push(T.bye, me || '[your name]');
+  if (tone === 'formal' && us) out.push(us);
+  const subject = subj ? 'Re: ' + subj : (client ? client + ' ' : '') + (tp ? tp + ': ' : '') + (tone === 'formal' ? 'summary and next steps' : 'recap and next steps');
+  let lines = out;
+  if (tone === 'formal') lines = out.map(formalize);
+  return { to: toN.map(nameRole), cc: ccKeys.filter((k) => people[k]).map(nameRole), toAddr: toN.map(addr), ccAddr: ccKeys.filter((k) => people[k]).map(addr), subject: cap(subject), body: lines.join('\n'), tone };
 }
 
 // Apply hand edits from the tracker (title, owner, due, type, status) without re-reading the notes.

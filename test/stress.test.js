@@ -29,10 +29,18 @@ describe('no AI, no server', () => {
   const files = (dir) => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
   const source = files('src').filter((f) => /\.(js|jsx)$/.test(f)).map((f) => [f, readFileSync(f, 'utf8')]);
 
-  it('has no network calls anywhere in the app source', () => {
-    for (const [f, code] of source) {
-      expect(code, f).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|navigator\.sendBeacon|import\s*\(\s*['"]https?:/);
-    }
+  const NET = /\bfetch(Impl)?\s*\(|XMLHttpRequest|WebSocket|EventSource|navigator\.sendBeacon|import\s*\(\s*['"]https?:/;
+  it('has no network calls in the app source, apart from the opt-in webhook', () => {
+    for (const [f, code] of source) if (!f.endsWith('handoff.js')) expect(code, f).not.toMatch(NET);
+  });
+
+  it('only touches the network inside sendWebhook, which runs when you press Send', () => {
+    const code = source.find(([f]) => f.endsWith('handoff.js'))[1];
+    const body = code.slice(code.indexOf('export async function sendWebhook'), code.indexOf('// ---------- share links'));
+    expect(code.replace(body, '')).not.toMatch(NET);
+    expect(body).toMatch(/fetchImpl\(/);
+    // the parser never imports the hand-off code
+    for (const [f, c] of source) if (/parseNotes|preprocess/.test(f)) expect(c, f).not.toMatch(/handoff/);
   });
 
   it('names no AI provider or API key', () => {

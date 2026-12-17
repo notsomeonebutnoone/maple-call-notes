@@ -1,6 +1,7 @@
-import React from 'react';
-import { Eraser, FileText, AudioLines, Mail } from 'lucide-react';
-import { Panel, Section, Button } from './ui.jsx';
+import React, { useRef, useState } from 'react';
+import { Eraser, FileText, AudioLines, Mail, FileUp, ClipboardPaste } from 'lucide-react';
+import { Panel, Section, Button, toast } from './ui.jsx';
+import { ACCEPT, readAsText, importFile } from '../lib/intake.js';
 
 const fields = [
   ['lead', 'Founder on the call'],
@@ -16,12 +17,41 @@ const ICON = { lakeshore: FileText, brightwater: AudioLines, kestrel: Mail };
 
 export default function NotesPanel({ call, examples, onNotes, onSetting, onExample, onClear }) {
   const lines = call.notes.split('\n').length;
+  const fileRef = useRef(null);
+  const [over, setOver] = useState(false);
+  // A file or a paste replaces the notes; the previous text is one Undo away.
+  const take = (res, from) => {
+    if (res.error) { toast(res.error); return; }
+    const prev = call.notes;
+    onNotes(res.text);
+    toast(`Read ${from}${res.format && res.format !== 'text' ? ` as ${res.format}` : ''}.`, prev.trim() ? { action: { label: 'Undo', run: () => onNotes(prev) } } : {});
+  };
+  const openFiles = async (files) => {
+    const list = [...(files || [])];
+    if (!list.length) return;
+    const read = await Promise.all(list.map(readAsText));
+    const bad = read.find((r) => r.error);
+    if (bad && read.every((r) => r.error)) { toast(bad.error); return; }
+    take({ text: read.filter((r) => !r.error).map((r) => r.text).join('\n\n'), format: list.length > 1 ? `${list.length} files` : read[0].format }, list.length > 1 ? `${list.length} files` : list[0].name);
+  };
+  const paste = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (!t.trim()) { toast('Your clipboard is empty.'); return; }
+      take(importFile('', t), 'your clipboard');
+    } catch { document.getElementById('notes-input')?.focus(); toast('Your browser keeps the clipboard private. Press Ctrl+V (or ⌘V) in the notes box.'); }
+  };
   return (
     <Section
       id="notes"
       title="Raw notes"
       meta="Notes, a transcript, minutes, a chat export or an email thread. Paste it as it is."
-      actions={<Button icon={Eraser} variant="ghost" onClick={onClear} disabled={!call.notes}>Clear</Button>}
+      actions={<>
+        <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={(e) => { openFiles(e.target.files); e.target.value = ''; }} />
+        <Button icon={FileUp} variant="ghost" onClick={() => fileRef.current?.click()}>Open file</Button>
+        <Button icon={ClipboardPaste} variant="ghost" onClick={paste}>Paste</Button>
+        <Button icon={Eraser} variant="ghost" onClick={onClear} disabled={!call.notes}>Clear</Button>
+      </>}
     >
       <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Try an example">
         <span className="mr-1 text-xs text-muted">Try</span>
@@ -35,7 +65,13 @@ export default function NotesPanel({ call, examples, onNotes, onSetting, onExamp
           );
         })}
       </div>
-      <Panel className="p-1">
+      <Panel
+        className={`relative p-1 ${over ? 'drop-on' : ''}`}
+        onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setOver(true); } }}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }}
+        onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); setOver(false); openFiles(e.dataTransfer.files); } }}
+      >
+        {over && <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center rounded-xl bg-panel/90 text-[13px] text-ink">Drop to read the file</div>}
         <label htmlFor="notes-input" className="sr-only">Raw call notes</label>
         <textarea
           id="notes-input"
@@ -47,7 +83,7 @@ export default function NotesPanel({ call, examples, onNotes, onSetting, onExamp
         />
         <div className="num flex justify-between border-t border-line px-4 py-2 text-xs text-faint">
           <span>{call.notes.length.toLocaleString()} characters · {lines} {lines === 1 ? 'line' : 'lines'}</span>
-          <span>Saved in this browser</span>
+          <span className="hidden sm:inline">Drop a .txt, .md, .vtt, .srt or .eml file · Saved in this browser</span><span className="sm:hidden">Saved in this browser</span>
         </div>
       </Panel>
       <details className="group mt-3" open>

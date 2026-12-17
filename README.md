@@ -32,6 +32,11 @@ In a transcript, "I'll send it" belongs to whoever said it, "Can you send the ca
 - **Follow-up email.** To the client side, cc'ing anyone the notes say to cc. It confirms what each side owes, lists what was agreed, and asks for missing owners and dates, but never commits the founder to undecided scope or pricing.
 - **Questions for the founder.** Scope changes, pricing, unnamed owners, our work that waits on theirs, their work that may land after the next meeting, two dates for one job, the mood of the call ("the reminder texts were a bit clunky"), and who sends the follow-up.
 - **Exports.** Tracker CSV, Notion database CSV, Notion to-dos, Linear CSV, the next check-in as a calendar `.ics` (timed when the notes give a time, an all-day hold when they don't), and a full Markdown recap.
+- **Five email tones.** Concise, Standard, Detailed, Formal and Friendly, built from the same facts. Detailed adds owner, date and status under each item; Formal writes out every contraction. A tone never adds a promise or drops an item.
+- **Send from your own mail.** To and Cc fill in from a pasted email thread (or type them). Gmail, Outlook and Mail app buttons open a draft with To, Cc, subject and body filled in; you press Send there. An email too long for a link opens with its body on your clipboard.
+- **Notes in from anywhere.** Open or drop a `.txt`, `.md`, `.vtt`, `.srt`, `.eml` or `.html` file, paste from the clipboard, use the *Send to Maple* bookmarklet on Notion, Google Docs, Granola or any page, or share text to the installed app from an Android phone.
+- **Hand-offs out.** A share link that opens the same call for a teammate, Google and Outlook calendar events for the next check-in, a Linear and a GitHub issue link on every row, a Slack-formatted recap, and a webhook that posts the call as JSON to Zapier, Make, n8n or a Slack incoming webhook.
+- **Keyboard and feedback.** `/` notes, `e` email, `t` next tone, `c` copy email, `s` share link, `n` new call, `?` for the list. Every action confirms itself in a short toast, and a file or tone change that replaces your text has Undo.
 - **Saved calls.** Several calls side by side in the browser, with three demo inputs: the challenge notes, a call transcript and a pasted email thread.
 
 ### Demo: a call transcript it had never seen
@@ -126,11 +131,11 @@ Pronouns never decide an owner by gender. "he'll send logs" goes to the one pers
 
 ## Trying to break it
 
-98 tests in three files: 13 example tests, 60 hostile cases in `test/stress.test.js`, and 25 in `test/universal.test.js` for every input format, other languages, a 1,500-cue transcript, 200 shuffled mixes of all formats, live email edits and every export.
+194 tests in six files: 13 example tests, 61 hostile cases in `test/stress.test.js`, 25 in `test/universal.test.js` for every input format, other languages, a 1,500-cue transcript, 200 shuffled mixes of all formats, live email edits and every export, 35 in `test/tones.test.js`, 45 in `test/handoff.test.js` and 15 in `test/intake.test.js`.
 
 `test/stress.test.js`:
 
-- **No AI, no server:** the app source is scanned for `fetch`, XHR, WebSockets, beacons and AI provider names; the parser is run with the network stubbed to throw; the same notes must give byte-identical output.
+- **No AI, no server:** the app source is scanned for `fetch`, XHR, WebSockets, beacons and AI provider names. The one network call allowed is the webhook you set up and send yourself, and a test checks it lives only inside `sendWebhook`. The parser is run with the network stubbed to throw; the same notes must give byte-identical output.
 - **Formatting abuse:** ALL CAPS, no punctuation at all, bullets / numbers / checkboxes / headings, duplicate lines, decimals and versions (`$12.5k`, `v2.1`), Windows line endings.
 - **People:** full names, unicode names, people nobody introduced, an alias that must not match `N/A`, the founder deferring on a new subject.
 - **Pronouns, negation and dates:** see above.
@@ -138,6 +143,12 @@ Pronouns never decide an owner by gender. "he'll send logs" goes to the one pers
 - **Degenerate input:** empty, whitespace, punctuation only, `null`, a number, blank settings, regex characters in settings, an invalid call date.
 - **Size and speed:** 2,000 lines in under 3 seconds, a 400-repeat run-on line, and five inputs built to trigger catastrophic regex backtracking.
 - **Fuzz:** 500 seeded random note sets (mixed separators, some in caps). Every run must not throw, must capture every line and must never print `undefined`, `NaN` or `Invalid Date`.
+
+`test/tones.test.js`: every tone keeps every item and every date, Formal has no contractions (even ones copied from the notes, straight or curly), Concise is the shortest and Detailed the longest, edits and Done rows carry into every tone, and 200 random note sets in all five tones.
+
+`test/handoff.test.js`: Gmail, Outlook and mailto links carry To, Cc, subject and body exactly, survive `&to=` and `#` injected into the text, drop invalid addresses and fall back to the clipboard past each app's length limit. Calendar links for timed and all-day check-ins, across a year end. Linear and GitHub links, with a repo check that refuses paths and scripts. Slack escaping so notes can't `@channel` or hide a link. Webhooks: https only, no local addresses, a mocked hook that answers, one that blocks browsers and one that errors. Share links round-trip edits, emoji, right-to-left text and a 200,000-character call, and reject tampered tokens.
+
+`test/intake.test.js`: multipart `.eml` with quoted-printable, base64 and encoded subjects, HTML-only mail with a script in it, `.srt` to WebVTT, saved web pages, JSON exports, and the files it turns away (Word, PDF, audio, binary) with a reason.
 
 ### What it does not do
 
@@ -148,6 +159,8 @@ Being rules, not a model, has limits. These are tested so they stay visible:
 - **"Can you…" goes to the most likely person.** In a transcript the asker is known, but who is being asked is inferred from who speaks next.
 - **Ambiguous dates are asked, not chosen.** `5/6` is read month-first and comes with a question.
 - **Roles come from `Name (Role)` or speaker headings.** A role mentioned only in passing prose isn't picked up.
+- **It doesn't send mail itself.** Sending from the page would need a sign-in with Google or Microsoft and a server to hold it. Instead the draft opens in your own mail app, ready to send.
+- **No direct Notion or Google Docs import.** Both need a sign-in. Use the bookmarklet, or copy and paste.
 
 All of this lives in [`src/lib/parseNotes.js`](src/lib/parseNotes.js) and is covered by tests.
 
@@ -156,7 +169,7 @@ All of this lives in [`src/lib/parseNotes.js`](src/lib/parseNotes.js) and is cov
 ```bash
 npm install
 npm run dev     # http://localhost:5173
-npm test        # 98 parser, format and stress tests
+npm test        # 194 parser, tone, hand-off and stress tests
 npm run build   # static build in dist/
 ```
 
@@ -171,13 +184,19 @@ src/
   lib/preprocess.js     reads structure: transcripts, chat exports, minutes, email threads
   lib/parseNotes.js     rules engine: lines -> items, questions, email; tracker edits -> email
   lib/exporters.js      Markdown, CSV, Notion, Linear, .ics and recap exports
+  lib/handoff.js        mail drafts, calendars, issue links, Slack, webhooks, share links, intake
+  lib/intake.js         files in: .eml, .srt, .vtt, .html, .json, text
   lib/storage.js        saved calls in localStorage
   lib/example.js        three demo inputs: the challenge notes, a transcript, an email thread
   lib/tones.js          status and line-kind colours
-  components/           Sidebar, NotesPanel, CoverageMap, Tracker, EmailDraft, Questions, ui
+  components/           Sidebar, NotesPanel, CoverageMap, Tracker, EmailDraft, Questions, Connect, ui
+public/manifest.webmanifest, sw.js   installable app with a share target, works offline
 test/parseNotes.test.js the challenge example and other calls
 test/stress.test.js     60 cases that try to break the rules engine
 test/universal.test.js  every input format, edits and exports
+test/tones.test.js      the five email tones
+test/handoff.test.js    every way out: mail, calendar, issues, Slack, webhooks, share links
+test/intake.test.js     every file type in
 docs/design-system.md   the design rules, one sentence each with its reason
 ```
 

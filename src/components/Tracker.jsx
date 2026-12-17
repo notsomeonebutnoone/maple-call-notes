@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, ChevronDown, RotateCcw, CalendarPlus, FileSpreadsheet, ListChecks, Table2, Copy, Check } from 'lucide-react';
+import { Download, ChevronDown, RotateCcw, CalendarPlus, FileSpreadsheet, ListChecks, Table2, Copy, Check, ArrowUpRight } from 'lucide-react';
 import { Panel, Section, Button, CopyButton, Ref } from './ui.jsx';
 import { statusOf, trackerMarkdown, trackerCsv, notionCsv, notionTodos, linearCsv, checkinIcs, download, copyText, slug } from '../lib/exporters.js';
 import { STATUS_TONE } from '../lib/tones.js';
+import { linearIssueUrl, githubIssueUrl } from '../lib/handoff.js';
+
+const Out = ({ href, children }) => (
+  <a href={href} target="_blank" rel="noreferrer" className="inline-flex h-6 items-center gap-0.5 rounded px-1.5 text-xs text-muted hover:bg-active hover:text-ink">{children}<ArrowUpRight size={11} aria-hidden="true" /></a>
+);
 
 export const STATUSES = ['Open', 'Waiting', 'Needs decision', 'Needs owner', 'Blocked', 'Scheduled', 'Ongoing', 'Noted', 'Agreed', 'Done'];
 export const TYPES = ['We owe', 'They owe', 'Decision', 'Gate', 'Meeting', 'Comms rule', 'Agreed', 'Noted', 'Action', 'Review'];
@@ -79,7 +84,7 @@ function ExportMenu({ result, items, statuses, client }) {
   );
 }
 
-export default function Tracker({ result, items, statuses, onStatus, onEdit, onReset, hovered, onHover, client }) {
+export default function Tracker({ result, items, statuses, onStatus, onEdit, onReset, hovered, onHover, client, repo }) {
   const [filter, setFilter] = useState('All');
   const rows = items.filter((i) => filter === 'All' || statusOf(i, statuses) === filter);
   const count = (f) => (f === 'All' ? items.length : items.filter((i) => statusOf(i, statuses) === f).length);
@@ -140,6 +145,12 @@ export default function Tracker({ result, items, statuses, onStatus, onEdit, onR
                       </label>
                       {extra.length > 0 && <span>· {extra.join(' · ')}</span>}
                       <span className="flex gap-1">{i.src.map((s) => <Ref key={s} id={s} />)}</span>
+                      {!/Agreed|Noted/.test(i.type) && (
+                        <span className="flex">
+                          <Out href={linearIssueUrl(result, i, statuses)}>Linear</Out>
+                          {githubIssueUrl(repo, result, i, statuses) && <Out href={githubIssueUrl(repo, result, i, statuses)}>GitHub</Out>}
+                        </span>
+                      )}
                       {i.edited && (
                         <button type="button" onClick={() => onReset(i)} className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-xs text-muted hover:bg-active hover:text-ink">
                           <RotateCcw size={11} aria-hidden="true" /> Undo edits
