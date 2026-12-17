@@ -2,7 +2,7 @@
 
 **Paste anything from a client call. Get the tracker, the follow-up email and the questions for the founder, with proof that nothing was dropped.**
 
-[Live demo](https://notsomeonebutnoone.github.io/maple-call-notes/) · [Launch video (10s, mp4)](docs/launch.mp4) · No AI, no server: it runs in your browser and gives the same answer every time.
+[Live demo](https://maple-call-notes.vercel.app) · [Launch video (10s, mp4)](docs/launch.mp4) · No AI, no server: it runs in your browser and gives the same answer every time.
 
 ![10 second launch video](docs/launch.gif)
 
