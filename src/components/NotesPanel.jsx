@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCcw, Eraser } from 'lucide-react';
+import { Eraser, FileText, AudioLines, Mail } from 'lucide-react';
 import { Panel, Section, Button } from './ui.jsx';
 
 const fields = [
@@ -12,18 +12,29 @@ const fields = [
 ];
 const input = 'h-10 w-full rounded-lg bg-bg px-3 text-base text-ink placeholder:text-faint outline-none ring-1 ring-line focus:ring-line-strong sm:text-sm';
 
-export default function NotesPanel({ call, onNotes, onSetting, onExample, onClear }) {
+const ICON = { lakeshore: FileText, brightwater: AudioLines, kestrel: Mail };
+
+export default function NotesPanel({ call, examples, onNotes, onSetting, onExample, onClear }) {
   const lines = call.notes.split('\n').length;
   return (
     <Section
       id="notes"
       title="Raw notes"
-      meta="Paste them as they were taken. Shorthand, typos and ?? are fine."
-      actions={<>
-        <Button icon={RotateCcw} variant="ghost" onClick={onExample}>Load example</Button>
-        <Button icon={Eraser} variant="ghost" onClick={onClear} disabled={!call.notes}>Clear</Button>
-      </>}
+      meta="Notes, a transcript, minutes, a chat export or an email thread. Paste it as it is."
+      actions={<Button icon={Eraser} variant="ghost" onClick={onClear} disabled={!call.notes}>Clear</Button>}
     >
+      <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Try an example">
+        <span className="mr-1 text-xs text-muted">Try</span>
+        {examples.map((ex) => {
+          const Icon = ICON[ex.id] || FileText;
+          const on = call.notes === ex.notes;
+          return (
+            <button key={ex.id} type="button" aria-pressed={on} onClick={() => onExample(ex.id)} className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs ring-1 ${on ? 'bg-active text-ink ring-line-strong' : 'text-muted ring-line hover:text-ink'}`}>
+              <Icon size={13} strokeWidth={1.75} aria-hidden="true" />{ex.label}
+            </button>
+          );
+        })}
+      </div>
       <Panel className="p-1">
         <label htmlFor="notes-input" className="sr-only">Raw call notes</label>
         <textarea
@@ -31,7 +42,7 @@ export default function NotesPanel({ call, onNotes, onSetting, onExample, onClea
           value={call.notes}
           onChange={(e) => onNotes(e.target.value)}
           spellCheck={false}
-          placeholder="call w/ Dana (COO) + Raj (IT), lakeshore cu, tues. raj needs to send API docs fri…"
+          placeholder={"call w/ Dana (COO) + Raj (IT), lakeshore cu, tues. raj needs to send API docs fri…\n\nor a transcript, minutes, a Slack export or an email thread"}
           className="min-h-72 w-full resize-y rounded-lg bg-transparent p-4 font-mono text-[13px] leading-[1.7] text-ink placeholder:text-faint outline-none"
         />
         <div className="num flex justify-between border-t border-line px-4 py-2 text-xs text-faint">

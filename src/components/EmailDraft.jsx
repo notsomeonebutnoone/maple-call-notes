@@ -26,7 +26,7 @@ export default function EmailDraft({ result, body, edited, onEdit, onReset }) {
         </dl>
         <label htmlFor="email-body" className="sr-only">Email body</label>
         <textarea id="email-body" value={body} onChange={(ev) => onEdit(ev.target.value)} className="block min-h-[30rem] w-full resize-y bg-transparent p-4 text-base leading-[1.6] text-ink outline-none sm:text-[14px]" />
-        {edited && <p className="border-t border-line px-4 py-2 text-xs text-muted">Edited by you. Changing the notes resets it.</p>}
+        {edited && <p className="border-t border-line px-4 py-2 text-xs text-muted">Edited by you. Regenerate to pick up tracker changes.</p>}
       </Panel>
     </Section>
   );

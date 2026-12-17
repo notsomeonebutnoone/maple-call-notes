@@ -7,9 +7,9 @@ import Tracker from './components/Tracker.jsx';
 import EmailDraft from './components/EmailDraft.jsx';
 import Questions from './components/Questions.jsx';
 import { Button, CopyButton } from './components/ui.jsx';
-import { parseNotes } from './lib/parseNotes.js';
+import { parseNotes, applyEdits, buildEmail } from './lib/parseNotes.js';
 import { loadState, saveState, newCall } from './lib/storage.js';
-import { exampleCall } from './lib/example.js';
+import { exampleCall, EXAMPLES } from './lib/example.js';
 import { recapMarkdown, emailText, download, slug } from './lib/exporters.js';
 import { KIND } from './lib/tones.js';
 
@@ -35,23 +35,36 @@ export default function App() {
   const update = (patch) => setState((s) => ({ ...s, calls: s.calls.map((c) => (c.id === s.activeId ? { ...c, ...patch, updatedAt: Date.now() } : c)) }));
   const setNotes = (notes) => update({ notes, emailOverride: null });
   const setSetting = (k, v) => update({ settings: { ...call.settings, [k]: v }, emailOverride: null });
-  const setStatus = (item, value) => update({ statuses: { ...call.statuses, [`${item.type}|${item.title}`]: value } });
-  const loadExample = () => update({ ...exampleCall(), id: call.id });
+  const keyOf = (item) => item.key || `${item.type}|${item.title}`;
+  const setStatus = (item, value) => update({ statuses: { ...call.statuses, [keyOf(item)]: value } });
+  const setEdit = (item, field, value) => {
+    const k = keyOf(item), base = result.items.find((x) => `${x.type}|${x.title}` === k);
+    const next = { ...((call.edits || {})[k] || {}), [field]: value };
+    if (base) Object.keys(next).forEach((f) => { if (next[f] === base[f]) delete next[f]; });
+    const edits = { ...(call.edits || {}) };
+    if (Object.keys(next).length) edits[k] = next; else delete edits[k];
+    update({ edits, emailOverride: null });
+  };
+  const resetEdit = (item) => { const edits = { ...(call.edits || {}) }; delete edits[keyOf(item)]; update({ edits, emailOverride: null }); };
+  const loadExample = (which) => update({ ...exampleCall(which), id: call.id });
   const select = (id) => setState((s) => ({ ...s, activeId: id }));
   const addCall = () => setState((s) => { const c = newCall(call.settings); return { calls: [...s.calls, c], activeId: c.id }; });
   const removeCall = (id) => setState((s) => { const calls = s.calls.filter((c) => c.id !== id); return { calls, activeId: s.activeId === id ? calls[0].id : s.activeId }; });
   const pick = (id) => { setHovered([id]); document.getElementById('tracker')?.scrollIntoView({ block: 'start' }); };
 
-  const body = call.emailOverride ?? result.email.body;
+  // the tracker as you've corrected it; the email is rebuilt from it on every edit
+  const items = useMemo(() => applyEdits(result.items, call.edits || {}, call.statuses || {}), [result, call.edits, call.statuses]);
+  const shown = useMemo(() => ({ ...result, items, email: buildEmail(result, items) }), [result, items]);
+  const body = call.emailOverride ?? shown.email.body;
   const n = result.clauses.length;
   const captured = n - result.dropped.length;
-  const count = (t) => result.items.filter((i) => i.type === t).length;
+  const count = (t) => items.filter((i) => i.type === t).length;
   const lead = call.settings.lead;
   const meter = result.clauses.map((c) => ({ id: c.id, ...(KIND[c.kind] || KIND.unplaced) }));
-  const recap = () => recapMarkdown(result, call.statuses, body, lead);
+  const recap = () => recapMarkdown(shown, call.statuses, body, lead);
   const stats = [
     ['Lines captured', `${captured}/${n}`, result.dropped.length ? `${result.dropped.length} missed` : n ? 'Nothing dropped' : 'No notes yet'],
-    ['Tracked items', result.items.length, `${count('We owe')} we owe · ${count('They owe')} they owe`],
+    ['Tracked items', items.length, `${count('We owe')} we owe · ${count('They owe')} they owe`],
     [`Decisions for ${lead || 'founder'}`, count('Decision'), 'New asks, scope and price'],
     ['Questions', result.qs.length, 'Before anything goes out'],
   ];
@@ -60,7 +73,7 @@ export default function App() {
     <div className="flex min-h-screen bg-bg text-ink">
       <Sidebar
         calls={state.calls} activeId={call.id} titles={titles} onSelect={select} onNew={addCall} onDelete={removeCall}
-        sections={[['notes', 'Notes'], ['coverage', 'Coverage', `${captured}/${n}`], ['tracker', 'Tracker', result.items.length], ['email', 'Follow-up email'], ['questions', 'Questions', result.qs.length]]}
+        sections={[['notes', 'Notes'], ['coverage', 'Coverage', `${captured}/${n}`], ['tracker', 'Tracker', items.length], ['email', 'Follow-up email'], ['questions', 'Questions', result.qs.length]]}
         meter={meter} captured={captured} total={n}
       />
 
@@ -80,7 +93,7 @@ export default function App() {
           </div>
           <div className="flex items-center gap-2">
             <span className="hidden sm:block"><Button icon={Download} variant="ghost" onClick={() => download(`maple-${slug(result.client)}-recap.md`, recap(), 'text/markdown')}>Recap</Button></span>
-            <CopyButton getText={() => emailText(result, body)} label="Copy email" variant="primary" />
+            <CopyButton getText={() => emailText(shown, body)} label="Copy email" variant="primary" />
           </div>
         </header>
 
@@ -91,7 +104,7 @@ export default function App() {
               <span className="text-muted">{result.topic ? `, ${result.topic}` : ''}</span>
             </h1>
             <p className="mt-2 max-w-[560px] text-[14px] text-muted">
-              {prettyDate(call.settings.callDate) || 'No call date'}{result.email.to.length ? ` · with ${result.email.to.join(', ')}` : ''}
+              {prettyDate(call.settings.callDate) || 'No call date'}{shown.email.to.length ? ` · with ${shown.email.to.join(', ')}` : ''}{result.formats && result.formats.length ? ` · read as ${result.formats.join(' + ')}` : ''}
             </p>
           </div>
 
@@ -106,25 +119,26 @@ export default function App() {
           </dl>
 
           <div className="mb-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-            <NotesPanel call={call} onNotes={setNotes} onSetting={setSetting} onExample={loadExample} onClear={() => setNotes('')} />
+            <NotesPanel call={call} examples={EXAMPLES} onNotes={setNotes} onSetting={setSetting} onExample={loadExample} onClear={() => setNotes('')} />
             <CoverageMap result={result} hovered={hovered} onHover={setHovered} onPick={pick} />
           </div>
 
           <div className="mb-12">
-            <Tracker result={result} statuses={call.statuses} onStatus={setStatus} hovered={hovered} onHover={setHovered} />
+            <Tracker result={result} items={items} statuses={call.statuses} onStatus={setStatus} onEdit={setEdit} onReset={resetEdit} hovered={hovered} onHover={setHovered} client={call.settings.client} />
           </div>
 
           <div className="mb-12 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <EmailDraft result={result} body={body} edited={call.emailOverride != null} onEdit={(v) => update({ emailOverride: v })} onReset={() => update({ emailOverride: null })} />
+            <EmailDraft result={shown} body={body} edited={call.emailOverride != null} onEdit={(v) => update({ emailOverride: v })} onReset={() => update({ emailOverride: null })} />
             <Questions result={result} lead={lead} onHover={setHovered} />
           </div>
 
           <section className="grid gap-6 border-t border-line pt-8 md:grid-cols-[14rem_minmax(0,1fr)]">
             <h2 className="flex items-center gap-2 self-start text-[15px] font-semibold"><Cpu size={15} className="text-muted" aria-hidden="true" /> How it decides</h2>
             <div className="max-w-[680px] space-y-3 text-[14px] leading-[1.6] text-soft">
-              <p>Notes are split into lines at full stops, new lines and “but”, and long unpunctuated lines are split where a new action starts. Each line runs through plain rules: who owns it, what we owe, what they owe, new asks and pricing, gates such as compliance, meetings, cc rules, things taken off the table and the mood of the call. Dates are worked out from the call date, so “fri” after a Tuesday call becomes that Friday.</p>
+              <p>Paste anything from a call: shorthand notes, a Zoom, Otter, Teams or Google Meet transcript (VTT included), a Slack or WhatsApp export, meeting minutes with action tables, or a whole email thread. The structure is read first, so speaker names, “I’ll” and “can you” land with the right person, and timestamps, headers, signatures and quoted replies are set aside and listed, never silently lost.</p>
+              <p>The words are then split into lines at full stops, new lines and “but”, and long unpunctuated lines are split where a new action starts. Each line runs through plain rules: who owns it, what we owe, what they owe, new asks and pricing, gates such as compliance, meetings, cc rules, things taken off the table and the mood of the call. Dates are worked out from the call date, so “fri” after a Tuesday call becomes that Friday.</p>
               <p>Cross-checks then look for our work that depends on theirs, their work that may land after the next meeting, owners nobody named, pronouns it won’t guess, and hedged lines (“i think”, “maybe”, “??”). A line no rule understands is never dropped: it becomes a Review row and a question.</p>
-              <p className="text-muted">No AI and no server. It runs in your browser, gives the same answer every time, and is tested against 72 cases of messy and hostile notes.</p>
+              <p className="text-muted">No AI and no server. It runs in your browser, gives the same answer every time, and is tested against 96 cases of messy and hostile input. Text in a language other than English is kept line by line and flagged, not guessed at.</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <CopyButton getText={recap} label="Copy full recap" />
                 <Button icon={Mail} variant="ghost" onClick={() => document.getElementById('email')?.scrollIntoView({ block: 'start' })}>Go to email</Button>

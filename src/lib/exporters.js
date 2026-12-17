@@ -1,4 +1,4 @@
-export const statusOf = (item, statuses = {}) => statuses[`${item.type}|${item.title}`] || item.status;
+export const statusOf = (item, statuses = {}) => statuses[item.key || `${item.type}|${item.title}`] || item.status;
 
 export const trackerMarkdown = (r, statuses) =>
   '| # | Item | Type | Owner | Due | Status | From |\n|---|---|---|---|---|---|---|\n' +

@@ -235,7 +235,7 @@ export function parseNotes(text, opt = {}) {
   const headerRe = /^(call|meeting|sync|catch[- ]?up|chat|intro|demo|notes|minutes|meeting minutes|kick-?off|recap)\b/i;
 
   clauses.forEach((c, idx) => {
-    const t = fix(c.text).replace(/^(?:(?:um+|uh+|so|okay|ok|oh|and|honestly|well|yeah|basically|anyway|right)[,\s]+)+(?=\p{L})/iu, ''), tl = t.toLowerCase();
+    const t = fix(c.text).replace(/^(?:(?:um+|uh+|so|okay|ok|oh|and|honestly|well|yeah|basically|anyway|right|(?:quick|some|for|a bit of)\s+context|fyi)[,:\s]+)+(?=\p{L})/iu, ''), tl = t.toLowerCase();
     // "Sure, I'll put that together" answering "can you send the pricing?": the work is already on the tracker
     if (c.ack) {
       const prevIds = clauses[idx - 1] ? clauses[idx - 1].maps.filter((m) => /^T\d+$/.test(m)) : [];
@@ -439,7 +439,7 @@ export function parseNotes(text, opt = {}) {
     }
     // gate / compliance
     const gm = t.match(/\b(compliance|legal|security|infosec|privacy|audit|risk|procurement)\b/i) || (/\bsign[- ]?off|\bapprov|\breal (\w+ )?data\b|\bproduction\b|\bpii\b/i.test(t) && ['approval']);
-    if (gm && !c.kind) {
+    if (gm && !c.kind && !(section === 'actions' && !/\b(review|sign[- ]?off|approv)/i.test(t))) {
       const dept = gm[1] ? gm[1].toLowerCase() : 'approval';
       const bf = t.match(/\bbefore\s+(.+?)(?:,|$)/i);
       const unknown = /didn'?t say who|did not say who|not sure who|no name|unknown|tbd/i.test(t);
@@ -462,7 +462,7 @@ export function parseNotes(text, opt = {}) {
     if (!hit && !negated && !UNSURE.test(t) && (agreedRe.test(t) || section === 'decisions')) {
       const body = t.replace(/^(?:we\s+|both sides\s+|everyone\s+)?(?:agreed|decided)\s+(?:to|on|that)\s+/i, '');
       add(c, { title: 'Agreed: ' + body.charAt(0).toLowerCase() + body.slice(1), type: 'Agreed', owner: 'Both sides', due: 'Done', status: 'Done', what: body });
-      c.kind = 'context'; hit = true;
+      c.kind = 'agreed'; hit = true;
     }
     // "<person> will/to <verb> …" with a verb outside the usual list ("Tom to investigate SSO")
     if (!hit && !negated) {
@@ -548,7 +548,7 @@ export function parseNotes(text, opt = {}) {
   const keyOf = (name) => { const k = norm(/^speaker\s*\d+$/i.test(name) ? 'Speaker ' + name.replace(/\D/g, '') : name.split(/\s+/)[0]).toLowerCase(); return people[k] ? k : null; };
   pre.meta.cc.forEach((n) => { const k = keyOf(n); if (k && !email.cc.includes(k)) email.cc.push(k); });
   if (!email.to.length) pre.meta.people.filter((p) => !p.us && (p.addressed || pre.meta.speakers.includes(p.name))).forEach((p) => { const k = keyOf(p.name); if (k && !email.to.includes(k) && !email.cc.includes(k)) email.to.push(k); });
-  if (!email.client && items.length && pre.meta.formats.some((f) => f !== 'email')) q(null, 'Which company is this call with? The ' + pre.meta.formats[0] + ' doesn’t name it, so the email subject is generic until you add it under Call details.', 'owner');
+  if (!email.client && items.length && pre.meta.formats.some((f) => f !== 'email')) q(null, 'Which company is this call with? The ' + pre.meta.formats[0] + ' doesn’t name it, so the email subject is generic until you add it under Call details.', 'client');
   if (pre.meta.noUsSpeaker) q(null, 'None of the speakers matched ' + lead + (me ? ' or ' + me : '') + ', so I treated everyone as ' + (email.client || 'the client') + '’s side. Who on the call was from ' + us + '?', 'owner');
   const body = clauses.filter((c) => c.kind !== 'talk').map((c) => c.text).join(' ');
   const bodyLetters = (body.match(/\p{L}/gu) || []).length;
@@ -556,7 +556,7 @@ export function parseNotes(text, opt = {}) {
   const words = body.toLowerCase().match(/\p{L}+/gu) || [];
   const english = words.filter((w) => ENGLISH.test(w)).length;
   if (bodyLetters > 0 && (latin / bodyLetters < 0.5 || (words.length >= 6 && english / words.length < 0.08)))
-    q(null, 'Most of these notes don’t look like English, and the rules only read English. Every line is kept on the tracker for review; an English version would let me sort them properly.', 'unplaced');
+    q(null, 'Most of these notes don’t look like English, and the rules only read English. Every line is kept on the tracker for review; an English version would let me sort them properly.', 'language');
   if (items.length) qs.push({ id: 'Q' + (qs.length + 1), text: 'Should this follow-up go out from me or from you?', src: [], kind: 'sender' });
 
   const ctx = { people, toKeys: email.to, ccKeys: email.cc, day: email.day, opener: email.opener, topic: email.topic, client: email.client, me, us, lead, subject: pre.meta.subject };
@@ -596,7 +596,7 @@ export function buildEmail(r, items = r.items) {
   out.push('Hi ' + (greet.length > 1 ? greet.slice(0, -1).join(', ') + ' and ' + greet[greet.length - 1] : greet[0] || 'there') + ',', '');
   out.push('Thanks for the time' + (day ? ' on ' + day : '') + '. ' + (opener ? opener + ' ' : '') + 'Here’s a recap of the ' + topic + ' and who owns what, so nothing slips.', '');
   if (agreed.length) { out.push('What we agreed:'); agreed.forEach((a) => out.push('- ' + cap(a.what || a.title.replace(/^Agreed:\s*/, '')) + '.')); out.push(''); }
-  if (weOwe.length) { out.push('From us:'); weOwe.forEach((w) => { const dep = w.blockedBy && items.find((i) => i.id === w.blockedBy); const when = w.edited && w.due && !/^before next|^not given/i.test(w.due) ? ' by ' + w.due : ''; out.push('- ' + cap(whatOf(w)) + ': we’ll send it' + when + (dep ? ' once we have ' + (dep.what || 'your input').replace(/\btheir\b/i, 'the') : '') + '.'); }); out.push(''); }
+  if (weOwe.length) { out.push('From us:'); weOwe.forEach((w) => { const dep = w.blockedBy && items.find((i) => i.id === w.blockedBy && i.status !== 'Done'); const when = w.edited && w.due && !/^before next|^not given/i.test(w.due) ? ' by ' + w.due : ''; const wt = whatOf(w); out.push('- ' + cap(wt) + ': we’ll send ' + (/[^s]s$|\b(?:docs|notes|numbers|details|materials)$/i.test(wt) ? 'them' : 'it') + when + (dep ? ' once we have ' + (dep.what || 'your input').replace(/\btheir\b/i, 'the') : '') + '.'); }); out.push(''); }
   if (theyOwe.length || gates.length) {
     out.push('From your side:');
     theyOwe.forEach((x) => {
@@ -612,7 +612,9 @@ export function buildEmail(r, items = r.items) {
   if (meet) {
     const n = meet.dates ? meet.dates.length : 0;
     const when = meet.edited ? meet.due : n ? meet.dates.map((d) => d.label).join(' or ') : 'to be set';
-    out.push('Next check-in: ' + when + '.' + (meet.confirmer ? ' ' + nm(meet.confirmer) + ', could you confirm ' + (n > 1 ? 'which works' : n ? 'that works' : 'a time') + '?' : '')); out.push('');
+    const said = (r.clauses || []).filter((c) => meet.src.includes(c.id)).map((c) => c.text).join(' ');
+    const tm = !meet.edited && said.match(/\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i);
+    out.push('Next check-in: ' + when + (tm && !/\d\s*(am|pm)/i.test(when) ? ' at ' + tm[1].replace(/\s+/g, '').toLowerCase() : '') + '.' + (meet.confirmer ? ' ' + nm(meet.confirmer) + ', could you confirm ' + (n > 1 ? 'which works' : n ? 'that works' : 'a time') + '?' : '')); out.push('');
   }
   out.push('Best,', me || '[your name]');
   const subject = subj ? 'Re: ' + subj : (client ? client + ' ' : '') + (tp ? tp + ': ' : '') + 'recap and next steps';
@@ -626,10 +628,10 @@ export function applyEdits(items, edits = {}, statuses = {}) {
     const key = `${i.type}|${i.title}`;
     const e = edits[key];
     const st = statuses[key];
-    if (!e && !st) return i;
-    const n = { ...i, ...(e || {}), edited: !!e };
+    if (!e && !st) return { ...i, key };
+    const n = { ...i, ...(e || {}), edited: !!e, key };
     if (st) n.status = st;
-    if (e && e.title && e.title !== i.title) n.what = e.title.charAt(0).toLowerCase() + e.title.slice(1).replace(/^(send|share|deliver|prepare|draft|write|get|put together|build|create|revise|update)\s+/i, '');
+    if (e && e.title && e.title !== i.title) n.what = (e.title.charAt(0).toLowerCase() + e.title.slice(1)).replace(/^(send|share|deliver|prepare|draft|write|get|put together|build|create|revise|update)\s+/i, '').replace(/^(the|a|an)\s+/i, '');
     if (e && e.due && e.due !== i.due) n.dates = [];
     if (e && e.type === 'We owe' && us.test(n.owner)) n.owner = i.owner;
     return n;
