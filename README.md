@@ -126,7 +126,7 @@ Pronouns never decide an owner by gender. "he'll send logs" goes to the one pers
 
 ## Trying to break it
 
-97 tests in three files: 13 example tests, 60 hostile cases in `test/stress.test.js`, and 24 in `test/universal.test.js` for every input format, other languages, a 1,500-cue transcript, 200 shuffled mixes of all formats, live email edits and every export.
+98 tests in three files: 13 example tests, 60 hostile cases in `test/stress.test.js`, and 25 in `test/universal.test.js` for every input format, other languages, a 1,500-cue transcript, 200 shuffled mixes of all formats, live email edits and every export.
 
 `test/stress.test.js`:
 
@@ -156,7 +156,7 @@ All of this lives in [`src/lib/parseNotes.js`](src/lib/parseNotes.js) and is cov
 ```bash
 npm install
 npm run dev     # http://localhost:5173
-npm test        # 97 parser, format and stress tests
+npm test        # 98 parser, format and stress tests
 npm run build   # static build in dist/
 ```
 

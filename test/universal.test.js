@@ -313,3 +313,55 @@ describe('the three demo inputs', () => {
     expect(r.email.cc.join()).toMatch(/Tom/);
   });
 });
+
+describe('a fresh transcript (the one handed to Jj to paste)', () => {
+  const NORTHWIND = `Northwind Logistics: route planning pilot kickoff
+
+Nelson Ortiz  0:00
+Hi Sam, hi Leah. Thanks for joining.
+
+Sam Patel (Head of Ops)  0:05
+Thanks for having us. So quick context, we run about 220 trucks across 3 depots.
+
+Nelson Ortiz  0:14
+Great. On our side, I'll send the pilot plan by Monday.
+
+Sam Patel (Head of Ops)  0:21
+Can you also share a sample ROI model?
+
+Nelson Ortiz  0:25
+Sure, happy to.
+
+Leah Moreno (IT lead)  0:30
+I'll send the API credentials for the dispatch system on Wednesday. Our infosec team has to approve before you connect to production.
+
+Sam Patel (Head of Ops)  0:42
+We'd also like driver mobile alerts. Not sure that's in the pilot scope.
+
+Nelson Ortiz  0:50
+Let me think about that one and get back to you.
+
+Sam Patel (Head of Ops)  0:58
+Honestly the last vendor's reports were confusing, so keep ours simple.
+
+Nelson Ortiz  1:05
+Noted. Let's do the next check-in Friday the 8th at 11am? Sam to confirm.
+
+Sam Patel (Head of Ops)  1:12
+Works for me. Oh, and loop in Priya from finance on the invoices going forward.
+
+Nelson Ortiz  1:18
+Will do. Thanks both!
+`;
+  it('every job lands with the right owner and the client\'s "we" and "you" are read from their side', () => {
+    const r = run(NORTHWIND, { callDate: '2026-12-17' });
+    expect(r.items.filter((i) => i.type === 'Review')).toHaveLength(0);
+    expect(item(r, /220 trucks/).title).toBe("Sam's team runs about 220 trucks across 3 depots");
+    expect(item(r, /pilot plan/)).toMatchObject({ type: 'We owe', status: 'Open', due: 'Mon 21 Dec' });
+    expect(item(r, /ROI model/)).toMatchObject({ type: 'We owe' });
+    expect(item(r, /API credentials/)).toMatchObject({ type: 'They owe', owner: 'Leah', due: 'Wed 23 Dec' });
+    expect(item(r, /Infosec review/).title).toBe('Infosec review before we connect to production');
+    expect(item(r, /mobile alerts/i)).toMatchObject({ type: 'Decision' });
+    expect(r.email.body).toMatch(/Next check-in: Fri 8 Jan at 11am\. Sam, could you confirm that works\?/);
+  });
+});

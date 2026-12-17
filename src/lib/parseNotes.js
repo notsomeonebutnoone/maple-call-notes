@@ -32,7 +32,7 @@ const SMALLTALK = ['thanks for making the time', 'thanks for taking the time', '
   'no worries', 'no problem', 'of course', 'will do', 'for sure', 'got it', 'see you', 'talk soon', 'good morning', 'good afternoon', 'good evening', 'how are you', 'doing well', 'all good', 'can you hear me', 'you\'re on mute',
   'let\'s get started', 'let\'s dive in', 'one sec', 'hold on', 'thank you', 'thanks', 'thx', 'hi', 'hey', 'hello', 'great', 'perfect', 'awesome', 'cool', 'nice', 'ok', 'okay', 'sure', 'yes', 'yeah', 'yep', 'yup',
   'right', 'absolutely', 'exactly', 'totally', 'definitely', 'bye', 'um', 'umm', 'uh', 'uhh', 'hmm', 'mm hmm', 'uh huh', 'haha', 'lol', 'sorry', 'welcome', 'so', 'well', 'alright', 'anyway', 'best', 'regards', 'cheers', 'again', 'everyone', 'both', 'all', 'guys', 'folks', 'team', 'today', 'too', 'much', 'very', 'you', 'there', 'oh',
-  'love it', 'love that', 'works for me', 'that works', 'recapping today\'s call', 'recapping the call', 'quick recap', 'quick agenda', 'next steps', 'let\'s lock', 'let\'s', 'lock', 'quick', 'agenda', 'then', 'recapping', 'recap', 'today\'s call', 'wrap up', 'kick off', 'go over'];
+  'noted', 'love it', 'love that', 'works for me', 'that works', 'recapping today\'s call', 'recapping the call', 'quick recap', 'quick agenda', 'next steps', 'let\'s lock', 'let\'s', 'lock', 'quick', 'agenda', 'then', 'recapping', 'recap', 'today\'s call', 'wrap up', 'kick off', 'go over'];
 const ENGLISH = /^(the|and|to|we|will|is|a|of|for|on|with|by|send|need|needs|they|it|that|this|be|call|next|our|their|i|you|in|at|or|if|not|can|should|wants?|asked|said|about|from|up|by|before|after)$/i;
 const ROLEWORD = /\b(ceo|cto|coo|cfo|cio|cmo|cro|cpo|ciso|vp|svp|evp|head|lead|director|manager|mgr|eng|engineer|engineering|ops|operations|it|founder|co-?founder|owner|pm|product|sales|marketing|finance|legal|compliance|security|president|partner|analyst|admin|assistant|ea|pa|hr|counsel|architect|developer|dev|design|designer|support|success|procurement|chair|board|principal|associate|intern|consultant|advisor|gm|md|chief|officer|exec)\b/i;
 const ACT = '(send|share|confirm|provide|get|give|intro(?:duce)?|loop|set up|book|schedule|sign|forward|check|follow up|review|draft|prepare|update)';
@@ -522,7 +522,7 @@ export function parseNotes(text, opt = {}) {
     const c = clauses.find((x) => x.id === g.src[0]);
     if (g.unknown) q(c, 'Do we know who runs ' + cn + '’s ' + g.dept + ' review, and what they need from us?', 'owner');
   });
-  const depRe = /timeline|plan|estimate|proposal|quote|schedule|roadmap|sow/i, needRe = /docs|documentation|access|credentials|api|data|specs?|sandbox|requirements|logins?|numbers|figures|volumes?|metrics/i;
+  const depRe = /timeline|migration plan|rollout plan|implementation plan|integration plan|estimate|proposal|quote|schedule|roadmap|sow/i, needRe = /docs|documentation|access|credentials|api|data|specs?|sandbox|requirements|logins?|numbers|figures|volumes?|metrics/i;
   weOwe.forEach((w) => {
     const dep = (w.depOn && theyOwe.find((x) => x.id === w.depOn)) || theyOwe.find((x) => needRe.test(x.title));
     if (w.depOn && dep && w.status !== 'Done') {

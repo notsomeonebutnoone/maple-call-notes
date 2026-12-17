@@ -279,6 +279,13 @@ export function preprocess(text, opt = {}) {
       .replace(/\b(?:we['’]re|we are)\b/gi, (m) => (us ? m : `${F}'s team is`))
       .replace(/\b(?:we['’]ve|we have)\b/gi, (m) => (us ? m : `${F}'s team has`))
       .replace(/\bour\b/gi, (m) => (us ? m : 'their'))
+      .replace(/\bwe\s+([a-z]+)\b/gi, (m, v) => {
+        if (us || /^(will|can)$/i.test(v)) return m;
+        // "we run 220 trucks" -> "Sam's team runs 220 trucks"
+        const third = { do: 'does', have: 'has', are: 'is', were: 'was', go: 'goes' }[v.toLowerCase()]
+          || (/^(could|should|would|might|must|may|did|had|also|just|only|still|really|already|never|always|usually|don't|didn't|won't|can't)$/i.test(v) || /s$/i.test(v) ? v : v + 's');
+        return `${F}'s team ${third}`;
+      })
       .replace(/\bwe\b(?!\s+(?:will|can)\b)/gi, (m) => (us ? m : `${F}'s team`))
       // "can you send us the pricing?" from their side: our job if we said yes, an open ask if not
       .replace(new RegExp(`\\b${ASK}\\s+(?:also\\s+)?${ACTV}\\b\\s*(?:(?:us|me|over)\\s+)*(.*?)\\??$`, 'i'), (_, verb, rest) => {
@@ -290,6 +297,7 @@ export function preprocess(text, opt = {}) {
     if (!us && hasUsSpeaker) t = t
       .replace(/\byou['’]re\b/gi, 'we are').replace(/\byou['’]ll\b/gi, 'we will').replace(/\byou['’]ve\b/gi, 'we have')
       .replace(/\byours\b/gi, 'ours').replace(/\byour\b/gi, 'our')
+      .replace(/\b(before|after|until|when|once|if|so|that|unless|because)\s+you\b/gi, '$1 we')
       .replace(/\byou\b(?=\s+(?:all|guys)?\s*(?:can|will|should|need|must|have|are|were|do|did|touch|start|go|send|share|get|use|access|deploy|launch|run|begin|ship|move)\b)/gi, 'we')
       .replace(/\byou(?:\s+guys|\s+all)?\b/gi, 'us');
     // a bare instruction from our side ("Nelson: send them the deck") reads as our action
