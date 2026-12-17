@@ -280,19 +280,29 @@ describe('second round: dates, passive voice and held work', () => {
   });
 });
 
-describe('known limits (kept visible, never silent)', () => {
-  it('a first name that is also a common word ("Will") is not read as a person, but the line is still asked about', () => {
+describe('former known limits, now handled', () => {
+  it('a first name that is also a common word ("Will") is read as a person once the notes give a role', () => {
     const r = run('call w/ Will (CTO), acme, tues. will needs to send the spec.');
     invariants(r);
-    expect(item(r, /spec/i).type).toBe('Review');
-    expect(qtext(r)).toMatch(/couldn’t place this line: “will needs to send the spec”/);
+    expect(item(r, /spec/i)).toMatchObject({ type: 'They owe', owner: 'Will' });
+    expect(r.email.to).toEqual(['Will (CTO)']);
   });
 
-  it('a lowercase word with a non-role note in brackets is not a person', () => {
+  it('"will" the word is still a word: we will, will we, and Will as an undeclared name', () => {
+    const r = run('call w/ Will (CTO), acme, tues. we will send the pricing deck fri. Will you confirm the SOW? will is in london next week.');
+    invariants(r);
+    expect(item(r, /pricing deck/i)).toMatchObject({ type: 'We owe', owner: 'Maple' });
+    expect(r.items.some((i) => i.owner === 'Will' && /pricing/i.test(i.title))).toBe(false);
+    const s = run('call w/ Dana (COO), acme, tues. we will send the deck. will check on budget later.');
+    expect(s.people.will).toBeUndefined();
+  });
+
+  it('a lowercase word with a non-role note in brackets is not a person, and the line is read as agreed', () => {
     const r = run('call w/ Dana (COO), acme, tues. pricing (rough) is fine.');
     invariants(r);
     expect(r.people.pricing).toBeUndefined();
-    expect(item(r, /pricing/i).type).toBe('Review');
+    expect(item(r, /pricing/i)).toMatchObject({ type: 'Agreed', status: 'Done' });
+    expect(r.email.body).toMatch(/What we agreed:\n- Pricing \(rough\) is fine\./);
   });
 });
 
@@ -360,9 +370,12 @@ describe('empty and degenerate notes', () => {
   });
 
   it('a single word becomes a Review row, not silence', () => {
-    const r = run('hmm');
+    const r = run('invoices');
     invariants(r);
-    expect(r.items[0]).toMatchObject({ type: 'Review', title: 'Hmm' });
+    expect(r.items[0]).toMatchObject({ type: 'Review', title: 'Invoices' });
+    const t = run('hmm');
+    invariants(t);
+    expect(t.clauses[0].maps).toEqual(['Small talk']);
   });
 
   it('works with every setting blank', () => {

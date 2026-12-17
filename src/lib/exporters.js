@@ -51,3 +51,61 @@ export async function copyText(text) {
 }
 
 export const slug = (s) => (s || 'call').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'call';
+
+// ---------- calendar, Notion and Linear ----------
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+const icsText = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+// iCalendar lines are folded at 75 octets; a fold is CRLF plus one space.
+const enc = new TextEncoder();
+const fold = (line) => { const out = []; let cur = '', bytes = 0; for (const ch of line) { const b = enc.encode(ch).length; if (bytes + b > 75) { out.push(cur); cur = ' '; bytes = 1; } cur += ch; bytes += b; } out.push(cur); return out.join('\r\n'); };
+const openLines = (items) => items.filter((i) => i.status !== 'Done' && /We owe|They owe|Decision|Gate|Action/.test(i.type))
+  .map((i) => (i.type === 'We owe' ? 'We owe: ' : i.type === 'They owe' ? `${i.owner} owes: ` : i.type === 'Decision' ? 'To decide: ' : i.type === 'Gate' ? 'Gate: ' : 'Needs an owner: ') + i.title);
+
+// The next check-in as an .ics invite. Returns null when the notes give no date for it.
+export function checkinIcs(r, items = r.items, { client = '' } = {}) {
+  const meet = items.find((i) => i.type === 'Meeting' && i.status !== 'Done');
+  const d = meet && meet.dates && meet.dates.find((x) => x.d);
+  if (!d) return null;
+  const said = (r.clauses || []).filter((c) => meet.src.includes(c.id)).map((c) => c.text).join(' ');
+  const tm = said.match(/\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) || said.match(/\bat\s+(\d{1,2}):(\d{2})\b/);
+  const who = client || r.client || 'client';
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//maple call-notes//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    `UID:${ymd(d.d)}-${slug(who)}-checkin@maple-call-notes`, `DTSTAMP:${ymd(d.d)}T000000Z`];
+  if (tm) {
+    let h = +tm[1]; const m = +(tm[2] || 0);
+    if (tm[3]) { if (/pm/i.test(tm[3]) && h < 12) h += 12; if (/am/i.test(tm[3]) && h === 12) h = 0; }
+    lines.push(`DTSTART:${ymd(d.d)}T${pad(h)}${pad(m)}00`, `DTEND:${ymd(d.d)}T${pad(h + (m >= 30 ? 1 : 0))}${pad((m + 30) % 60)}00`);
+  } else {
+    const next = new Date(d.d.getFullYear(), d.d.getMonth(), d.d.getDate() + 1);
+    lines.push(`DTSTART;VALUE=DATE:${ymd(d.d)}`, `DTEND;VALUE=DATE:${ymd(next)}`);
+  }
+  const others = meet.dates.filter((x) => x !== d).map((x) => x.label);
+  const desc = [`Check-in with ${who}.`, others.length ? `The notes also mention ${others.join(' or ')}; confirm before sending.` : '', !tm ? 'No time in the notes, so this is an all-day hold.' : '', '', 'Open items:', ...openLines(items).map((x) => '- ' + x)].filter((x, i, a) => x || a[i - 1]);
+  lines.push(`SUMMARY:${icsText(`maple: ${who} check-in`)}`, `DESCRIPTION:${icsText(desc.join('\n'))}`);
+  lines.push('STATUS:TENTATIVE', 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR');
+  return lines.map(fold).join('\r\n') + '\r\n';
+}
+
+const toCsv = (rows) => rows.map((row) => row.map((x) => `"${csvSafe(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+
+// Notion: import as a CSV database (first column becomes the page title).
+export const notionCsv = (r, items = r.items) =>
+  toCsv([['Name', 'Type', 'Owner', 'Due', 'Status', 'Call', 'From lines']]
+    .concat(items.map((i) => [i.title, i.type, i.owner, i.due, i.status, r.client || '', i.src.join(' ')])));
+
+// Notion also turns pasted markdown to-dos into checkboxes.
+export const notionTodos = (r, items = r.items) =>
+  `## maple: ${r.client || 'client call'} follow-ups\n\n` +
+  items.filter((i) => i.type !== 'Agreed' && i.type !== 'Noted').map((i) => `- [${i.status === 'Done' ? 'x' : ' '}] ${i.title} (${i.owner}, ${i.due})`).join('\n') + '\n';
+
+// Linear: the columns of Linear's own CSV import (Title, Description, Priority, Status, Labels).
+export const linearCsv = (r, items = r.items) =>
+  toCsv([['Title', 'Description', 'Priority', 'Status', 'Labels']]
+    .concat(items.filter((i) => i.type !== 'Agreed').map((i) => [
+      i.title,
+      `Owner: ${i.owner}\nDue: ${i.due}\nCall: ${r.client || 'client call'}\nFrom note lines: ${i.src.join(', ')}`,
+      /Blocked|Needs decision|Needs owner/.test(i.status) ? 'High' : i.status === 'Noted' ? 'Low' : 'Medium',
+      i.status === 'Done' ? 'Done' : i.status === 'Noted' ? 'Backlog' : 'Todo',
+      ['maple', i.type.toLowerCase().replace(/\s+/g, '-')].join(','),
+    ])));

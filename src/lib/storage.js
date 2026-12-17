@@ -12,6 +12,7 @@ export const newCall = (settings = DEFAULT_SETTINGS) => ({
   notes: '',
   settings: { ...settings, client: '', callDate: localDate() },
   statuses: {},
+  edits: {},
   emailOverride: null,
   updatedAt: Date.now(),
 });
@@ -21,7 +22,7 @@ export function loadState() {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (raw && Array.isArray(raw.calls) && raw.calls.length) {
       const activeId = raw.calls.some((c) => c.id === raw.activeId) ? raw.activeId : raw.calls[0].id;
-      return { calls: raw.calls, activeId };
+      return { calls: raw.calls.map((c) => ({ edits: {}, statuses: {}, ...c })), activeId };
     }
   } catch {
     /* storage unavailable or corrupt: start fresh */
