@@ -15,7 +15,7 @@ export const Button = ({ icon: Icon, children, variant = 'secondary', className 
   </button>
 );
 
-export function CopyButton({ getText, label = 'Copy', variant = 'secondary', className = '' }) {
+export function CopyButton({ getText, label = 'Copy', variant = 'secondary', className = '', disabled = false, title }) {
   const [state, setState] = useState('idle');
   const run = async () => {
     const ok = await copyText(getText());
@@ -23,7 +23,7 @@ export function CopyButton({ getText, label = 'Copy', variant = 'secondary', cla
     setTimeout(() => setState('idle'), 1600);
   };
   return (
-    <Button icon={state === 'done' ? Check : Copy} variant={variant} onClick={run} className={className} aria-live="polite">
+    <Button icon={state === 'done' ? Check : Copy} variant={variant} onClick={run} className={className} disabled={disabled} title={title} aria-live="polite">
       {state === 'done' ? 'Copied' : state === 'fail' ? 'Select and copy' : label}
     </Button>
   );

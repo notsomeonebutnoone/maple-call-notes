@@ -9,10 +9,10 @@ export default function Questions({ result, lead, onHover }) {
       id="questions"
       title={`Ask ${lead || 'the founder'}`}
       meta="Settle these before anything goes out."
-      actions={<CopyButton getText={() => questionsText(result)} label="Copy" variant="ghost" />}
+      actions={<CopyButton getText={() => questionsText(result)} label="Copy" variant="ghost" disabled={!result.qs.length} />}
     >
       <Panel className="overflow-hidden">
-        {result.qs.length === 0 ? <p className="p-6 text-center text-[13px] text-muted">No open questions.</p> : (
+        {result.qs.length === 0 ? <p className="p-6 text-center text-[13px] text-muted">{result.clauses.length ? 'No open questions. Everything in the notes was clear.' : 'Questions for the founder show up here.'}</p> : (
           <ol>
             {result.qs.map((q, i) => (
               <li key={q.id} onMouseEnter={() => onHover(q.src)} onMouseLeave={() => onHover([])} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2 border-b border-line px-4 py-3 last:border-b-0 hover:bg-raised">

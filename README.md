@@ -160,7 +160,9 @@ npm test        # 98 parser, format and stress tests
 npm run build   # static build in dist/
 ```
 
-Deploys as a static site: GitHub Pages through `.github/workflows/pages.yml`, or Vercel (`vercel.json` included).
+Deploys as a static site on Vercel (`vercel.json` sets the build, caching and security headers) or on GitHub Pages through `.github/workflows/pages.yml`.
+
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/notsomeonebutnoone/maple-call-notes)
 
 ## Project layout
 

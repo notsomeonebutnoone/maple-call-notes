@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Mail, Plus, Cpu } from 'lucide-react';
+import { Download, Mail, Plus, Cpu, Trash2, X, Github, ShieldCheck } from 'lucide-react';
 import Sidebar from './components/Sidebar.jsx';
 import NotesPanel from './components/NotesPanel.jsx';
 import CoverageMap from './components/CoverageMap.jsx';
@@ -13,6 +13,8 @@ import { exampleCall, EXAMPLES } from './lib/example.js';
 import { recapMarkdown, emailText, download, slug } from './lib/exporters.js';
 import { KIND } from './lib/tones.js';
 
+const INTRO_KEY = 'maple-call-notes:intro';
+const REPO = 'https://github.com/notsomeonebutnoone/maple-call-notes';
 const run = (call) => parseNotes(call.notes, { ...call.settings });
 const prettyDate = (iso) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
@@ -23,7 +25,10 @@ const prettyDate = (iso) => {
 export default function App() {
   const [state, setState] = useState(loadState);
   const [hovered, setHovered] = useState([]);
+  const [intro, setIntro] = useState(() => { try { return localStorage.getItem(INTRO_KEY) !== 'seen'; } catch { return true; } });
+  const [confirmDelete, setConfirmDelete] = useState(false);
   useEffect(() => saveState(state), [state]);
+  const closeIntro = () => { setIntro(false); try { localStorage.setItem(INTRO_KEY, 'seen'); } catch { /* memory only */ } };
 
   const call = state.calls.find((c) => c.id === state.activeId) || state.calls[0];
   const result = useMemo(() => run(call), [call]);
@@ -47,9 +52,9 @@ export default function App() {
   };
   const resetEdit = (item) => { const edits = { ...(call.edits || {}) }; delete edits[keyOf(item)]; update({ edits, emailOverride: null }); };
   const loadExample = (which) => update({ ...exampleCall(which), id: call.id });
-  const select = (id) => setState((s) => ({ ...s, activeId: id }));
+  const select = (id) => { setConfirmDelete(false); setState((s) => ({ ...s, activeId: id })); };
   const addCall = () => setState((s) => { const c = newCall(call.settings); return { calls: [...s.calls, c], activeId: c.id }; });
-  const removeCall = (id) => setState((s) => { const calls = s.calls.filter((c) => c.id !== id); return { calls, activeId: s.activeId === id ? calls[0].id : s.activeId }; });
+  const removeCall = (id) => { setConfirmDelete(false); setState((s) => { const calls = s.calls.filter((c) => c.id !== id); return { calls, activeId: s.activeId === id ? calls[0].id : s.activeId }; }); };
   const pick = (id) => { setHovered([id]); document.getElementById('tracker')?.scrollIntoView({ block: 'start' }); };
 
   // the tracker as you've corrected it; the email is rebuilt from it on every edit
@@ -62,6 +67,7 @@ export default function App() {
   const lead = call.settings.lead;
   const meter = result.clauses.map((c) => ({ id: c.id, ...(KIND[c.kind] || KIND.unplaced) }));
   const recap = () => recapMarkdown(shown, call.statuses, body, lead);
+  const empty = !call.notes.trim();
   const stats = [
     ['Lines captured', `${captured}/${n}`, result.dropped.length ? `${result.dropped.length} missed` : n ? 'Nothing dropped' : 'No notes yet'],
     ['Tracked items', items.length, `${count('We owe')} we owe · ${count('They owe')} they owe`],
@@ -82,22 +88,40 @@ export default function App() {
           <div className="flex min-w-0 flex-1 items-center gap-2 text-[13px]">
             <span className="hidden text-muted sm:inline lg:inline">Calls</span>
             <span className="hidden text-faint sm:inline">/</span>
+            {confirmDelete ? (
+              <span className="flex min-w-0 items-center gap-1 lg:hidden">
+                <span className="truncate text-soft">Delete this call?</span>
+                <button type="button" onClick={() => removeCall(call.id)} className="h-9 shrink-0 rounded-lg px-2 text-[13px] font-medium text-t-red hover:bg-active">Delete</button>
+                <button type="button" onClick={() => setConfirmDelete(false)} className="h-9 shrink-0 rounded-lg px-2 text-[13px] text-soft hover:bg-active">Keep</button>
+              </span>
+            ) : (<>
             <label className="min-w-0 lg:hidden">
               <span className="sr-only">Choose a call</span>
               <select value={call.id} onChange={(e) => select(e.target.value)} className="h-9 max-w-full truncate rounded-lg bg-active px-2 text-base text-ink outline-none sm:text-[13px]">
                 {state.calls.map((c) => <option key={c.id} value={c.id}>{titles[c.id]}</option>)}
               </select>
             </label>
-            <span className="hidden truncate text-ink lg:inline">{titles[call.id]}</span>
             <button type="button" onClick={addCall} aria-label="New call" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-active hover:text-ink lg:hidden"><Plus size={16} aria-hidden="true" /></button>
+            {state.calls.length > 1 && <button type="button" onClick={() => setConfirmDelete(true)} aria-label="Delete this call" className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted hover:bg-active hover:text-t-red lg:hidden"><Trash2 size={15} aria-hidden="true" /></button>}
+            </>)}
+            <span className="hidden truncate text-ink lg:inline">{titles[call.id]}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden sm:block"><Button icon={Download} variant="ghost" onClick={() => download(`maple-${slug(result.client)}-recap.md`, recap(), 'text/markdown')}>Recap</Button></span>
-            <CopyButton getText={() => emailText(shown, body)} label="Copy email" variant="primary" />
+          <div className={`items-center gap-2 ${confirmDelete ? 'hidden lg:flex' : 'flex'}`}>
+            <span className="hidden sm:block"><Button icon={Download} variant="ghost" disabled={empty} onClick={() => download(`maple-${slug(result.client)}-recap.md`, recap(), 'text/markdown')}>Recap</Button></span>
+            <CopyButton getText={() => emailText(shown, body)} label="Copy email" variant="primary" disabled={empty} title={empty ? 'Paste notes first' : undefined} />
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1224px] px-4 pb-24 pt-8 sm:px-6">
+        <main className="mx-auto max-w-[1224px] px-4 pb-16 pt-8 sm:px-6">
+          {intro && (
+            <div className="mb-8 flex items-start gap-3 rounded-xl bg-panel p-4 sm:items-center sm:px-5" role="note">
+              <div className="min-w-0 flex-1 text-[14px] leading-[1.55]">
+                <p className="font-medium text-ink">Paste messy call notes. Get a tracker, a follow-up email and the questions to settle first.</p>
+                <p className="mt-0.5 text-muted">Below is an example call. Edit it, try another example, or start a new call and paste your own. No AI and no server: everything stays in this browser.</p>
+              </div>
+              <button type="button" onClick={closeIntro} aria-label="Dismiss" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted hover:bg-active hover:text-ink"><X size={16} aria-hidden="true" /></button>
+            </div>
+          )}
           <div className="mb-8">
             <h1 className="text-[28px] font-semibold leading-[1.1] tracking-[-0.025em] sm:text-[32px]">
               {result.client || 'Untitled call'}
@@ -128,7 +152,7 @@ export default function App() {
           </div>
 
           <div className="mb-12 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            <EmailDraft result={shown} body={body} edited={call.emailOverride != null} onEdit={(v) => update({ emailOverride: v })} onReset={() => update({ emailOverride: null })} />
+            <EmailDraft result={shown} body={body} empty={empty && call.emailOverride == null} edited={call.emailOverride != null} onEdit={(v) => update({ emailOverride: v })} onReset={() => update({ emailOverride: null })} />
             <Questions result={result} lead={lead} onHover={setHovered} />
           </div>
 
@@ -145,6 +169,11 @@ export default function App() {
               </div>
             </div>
           </section>
+
+          <footer className="mt-14 flex flex-col gap-3 border-t border-line pt-6 text-xs text-faint sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-center gap-2"><ShieldCheck size={14} aria-hidden="true" className="lg:hidden" />Built by Chirag Venkatesh for the Maple Ventures Founder’s Apprentice challenge.</p>
+            <a href={REPO} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-muted hover:text-ink"><Github size={14} aria-hidden="true" /> Source on GitHub</a>
+          </footer>
         </main>
       </div>
     </div>
