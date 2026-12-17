@@ -1,20 +1,99 @@
 # maple call-notes
 
-Turn raw client call notes into a tracker, a follow-up email and the questions to ask the founder before acting, with a coverage check that proves no line of the notes was dropped.
+**Paste anything from a client call. Get the tracker, the follow-up email and the questions for the founder, with proof that nothing was dropped.**
+
+[Live demo](https://notsomeonebutnoone.github.io/maple-call-notes/) · [Launch video (10s, mp4)](docs/launch.mp4) · No AI, no server: it runs in your browser and gives the same answer every time.
+
+![10 second launch video](docs/launch.gif)
 
 Built for the Maple Ventures Founder's Apprentice challenge: "Make sure nothing in these notes gets dropped… build a tool that handles every future call like this one."
 
-## What it does
+## Paste anything
 
-Paste the notes exactly as they were taken (shorthand, typos and `??` are fine) and you get:
+The structure is read before the words, so the same rules work on:
 
-- **Coverage check.** The notes are split into lines, and every line shows where it went (tracker item, email, question). A line no rule understands is never silently dropped: it becomes a *Review* row and a question.
-- **Tracker.** One row per item with type, owner, due date, status and the note lines it came from. Statuses are editable and saved per call. Copy as a Markdown table or download as CSV.
-- **Follow-up email.** To the client attendees, cc'ing anyone the notes say to cc. It confirms what each side owes and asks for missing owners and dates, but never commits the founder to undecided scope or pricing.
-- **Questions for the founder.** Scope changes, pricing, unnamed owners, our deliverables that depend on theirs, their deliverables that may land after the next meeting, weekday/date mismatches, and who sends the follow-up.
-- **Saved calls.** Keep several calls side by side in the browser; the Lakeshore CU example from the challenge is preloaded.
+| Input | What it understands |
+|---|---|
+| Shorthand notes | `call w/ Dana (COO) + Raj (IT lead)`, `fri or maybe next wk`, `N said he'd think abt it`, `??` |
+| Zoom / Google Meet `.vtt` | cue numbers and timings set aside, `Name: text` lines owned by the speaker |
+| Otter / Teams exports | `Priya Shah (COO)  0:04` headings (roles kept), filler (`um`, `so yeah`) dropped |
+| `[00:01:02] Name:` and Slack / WhatsApp exports | timestamps set aside, one speaker's messages merged |
+| Meeting minutes | `Attendees:`, `Decisions:`, `Action items:`, `Action: x \| Owner: y \| Due: z`, `@name task`, `[ ] task`, Markdown tables |
+| Email threads | `From/To/Cc/Subject` headers, signatures, `On … wrote:` and `>` quoted replies; the reply goes to the sender, cc's the Cc line, keeps `Re:` |
 
-### Example (the challenge notes)
+In a transcript, "I'll send it" belongs to whoever said it, "Can you send the case studies?" answered by "Absolutely" becomes our job, and the client's "you" means us. Anything set aside (timestamps, headers, signatures) is listed under *Left out on purpose*, never silently lost.
+
+![Tracker built from a call transcript](docs/transcript-tracker.png)
+
+## What you get
+
+- **Coverage check.** Every line shows where it went: a tracker row, the email, a question, or small talk. A line no rule understands is never dropped: it becomes a *Review* row and a question.
+- **Tracker you can fix in place.** One row per item with type, owner, due date, status and the note lines it came from. Click any title, owner or date to change it, or move a row to another type. The email rewrites itself as you type.
+- **Follow-up email.** To the client side, cc'ing anyone the notes say to cc. It confirms what each side owes, lists what was agreed, and asks for missing owners and dates, but never commits the founder to undecided scope or pricing.
+- **Questions for the founder.** Scope changes, pricing, unnamed owners, our work that waits on theirs, their work that may land after the next meeting, two dates for one job, the mood of the call ("the reminder texts were a bit clunky"), and who sends the follow-up.
+- **Exports.** Tracker CSV, Notion database CSV, Notion to-dos, Linear CSV, the next check-in as a calendar `.ics` (timed when the notes give a time, an all-day hold when they don't), and a full Markdown recap.
+- **Saved calls.** Several calls side by side in the browser, with three demo inputs: the challenge notes, a call transcript and a pasted email thread.
+
+### Demo: a call transcript it had never seen
+
+```
+Brightwater Dental Group: intake pilot sync
+
+Nelson Ortiz  0:00
+Hey Priya, hey Will. Thanks for making the time.
+
+Priya Shah (COO)  0:04
+Of course! Um, so quick context, we're rolling the new patient intake out to all 14 clinics in Q1.
+
+Nelson Ortiz  0:15
+Love it. Okay so on our side, I'll send the revised SOW by Friday.
+
+Priya Shah (COO)  0:22
+Great. Can you also send over a couple of case studies?
+
+Nelson Ortiz  0:26
+Yeah, absolutely.
+
+Will Chen (IT lead)  0:31
+From IT, uh, security has to sign off before you touch any patient records. I'll send the vendor questionnaire tomorrow.
+
+Priya Shah (COO)  0:44
+And we'd like the Spanish-language forms too. Not sure that was in the original scope.
+
+Nelson Ortiz  0:52
+Let me think about that one and come back to you.
+
+Priya Shah (COO)  1:01
+Also, honestly the reminder texts were a bit clunky in the demo.
+
+Will Chen (IT lead)  1:09
+I can get you sandbox access by 12/22, maybe sooner.
+
+Nelson Ortiz  1:15
+Perfect. Let's do the next check-in Tuesday the 22nd at 3pm? Priya to confirm.
+
+Priya Shah (COO)  1:21
+Works for me. Oh, and loop in Marcus from finance on the invoices going forward.
+
+Nelson Ortiz  1:28
+Will do. Thanks everyone!
+```
+
+| # | Item | Owner | Due | Status |
+|---|---|---|---|---|
+| T1 | Priya's team is rolling the new patient intake out to all 14 clinics in Q1 | Priya | Ongoing | Noted |
+| T2 | Send the revised SOW | Maple | Fri 18 Dec | Open |
+| T3 | Send a couple of case studies | Maple | Before Tue 22 Dec | Open |
+| T4 | Security review before we touch any patient records | Security team | Before we touch any patient records | Open |
+| T5 | Send the vendor questionnaire | Will | Thu 17 Dec | Waiting |
+| T6 | Spanish-language forms (new ask): scope and impact | Nelson | Before Tue 22 Dec | Needs decision |
+| T7 | Get us sandbox access | Will | Tue 22 Dec | Waiting |
+| T8 | Next check-in: Tue 22 Dec | Priya | Confirm ASAP | Waiting |
+| T9 | Cc Marcus on invoices emails | Everyone | Ongoing | Ongoing |
+
+24 of 24 lines placed (9 of them small talk), 13 timestamp lines set aside, no Review rows. Questions for Nelson include *Is Spanish-language forms covered by the current intake pilot and price, or is it a paid change?* and *Will's sandbox access may arrive after the check-in on Tue 22 Dec. Push the check-in, or hold it without them?* The email goes to Priya and Will, cc Marcus, and ends *Next check-in: Tue 22 Dec at 3pm. Priya, could you confirm that works?*
+
+### The challenge notes
 
 > call w/ Dana (COO) + Raj (IT lead), lakeshore CU, tues. … raj needs to send API docs for their core banking sandbox, said fri or maybe next wk. we owe them revised timeline. … next check in thurs the 17th? or 18th, dana to confirm. …
 
@@ -34,19 +113,22 @@ Paste the notes exactly as they were taken (shorthand, typos and `??` are fine) 
 
 It's deterministic, not an LLM: no API key, no server, the same notes always give the same result, and client notes never leave the browser.
 
-1. **Normalise.** ALL-CAPS notes are lowered; `e.o.d`, `e.g.` and similar dotted forms are kept whole so they don't split a sentence.
-2. **Split** the notes into lines at full stops, new lines, bullets and "but" (the second half inherits the speaker). A long line with no punctuation is split where a new action starts ("raj needs to…", "we owe…").
-3. **Find people** from `Name (Role)` (full names kept together), `X's assistant is Y`, `name needs to / to / will <verb>` and capitalised names followed by a verb. Unicode names work (José, Zoë). Markup, months and product names are not people.
-4. **Match rules** per line: we owe, they owe (also passive: "docs will be sent by raj"), new asks / scope / pricing, the founder deferring ("N said he'd think about it" attaches to the previous ask; "Nelson to circle back on discount" opens a new one), gates, meetings, cc rules, mood, headings, `TBD:` items, key facts (budgets, volumes) and things taken off the table ("no longer wants…", "no need for compliance review", "we won't send X until legal signs off").
-5. **Resolve dates** against the call date: weekdays, ordinals, `Dec 20`, `12/20`, `in two weeks`, `next tuesday`, `eod`. Dates that don't exist and dates that read two ways (`5/6`) become questions.
-6. **Cross-check**: dependencies between what we owe and what they owe, deliverables that may land after the next meeting, unnamed owners, hedged lines ("i think", "maybe", "??"), duplicates (merged, citing both lines) and two calls pasted together.
-7. **Fall back**: anything unmatched becomes a Review row and a question, so coverage is always complete.
+1. **Read the structure** (`src/lib/preprocess.js`): transcript speakers and timestamps, chat exports, minutes, action tables and email headers, signatures and quotes. Speaker lines are rewritten in the third person ("I'll" from Will becomes "Will will", the client's "you" becomes us), and a "Sure" after "can you…" is tied to the request.
+2. **Normalise.** ALL-CAPS notes are lowered; `e.o.d`, `e.g.` and similar dotted forms are kept whole so they don't split a sentence.
+3. **Split** the notes into lines at full stops, new lines, bullets and "but" (the second half inherits the speaker). A long line with no punctuation is split where a new action starts ("raj needs to…", "we owe…").
+4. **Find people** from `Name (Role)` (full names kept together), `X's assistant is Y`, `name needs to / to / will <verb>` and capitalised names followed by a verb. Unicode names work (José, Zoë). Markup, months and product names are not people.
+5. **Match rules** per line: we owe, they owe (also passive: "docs will be sent by raj"), new asks / scope / pricing, the founder deferring ("N said he'd think about it" attaches to the previous ask; "Nelson to circle back on discount" opens a new one), gates, meetings, cc rules ("loop in Marcus from finance"), things already agreed, small talk, mood, headings, `TBD:` items, key facts (budgets, volumes) and things taken off the table ("no longer wants…", "no need for compliance review", "we won't send X until legal signs off").
+6. **Resolve dates** against the call date: weekdays, ordinals, `Dec 20`, `12/20`, `in two weeks`, `next tuesday`, `eod`, `end of day`. Dates that don't exist and dates that read two ways (`5/6`) become questions.
+7. **Cross-check**: dependencies between what we owe and what they owe, deliverables that may land after the next meeting, unnamed owners, hedged lines ("i think", "maybe", "??"), duplicates (merged, citing both lines), "I'll get those over" folded into the job already named (with a question if the dates differ) and two calls pasted together.
+8. **Fall back**: anything unmatched becomes a Review row and a question, so coverage is always complete.
 
 Pronouns never decide an owner by gender. "he'll send logs" goes to the one person on the client's side if only one was named; otherwise the owner is *Unclear* and the founder gets a question.
 
 ## Trying to break it
 
-`test/stress.test.js` throws 59 hostile cases at the engine on top of the 13 example tests (72 in all):
+97 tests in three files: 13 example tests, 60 hostile cases in `test/stress.test.js`, and 24 in `test/universal.test.js` for every input format, other languages, a 1,500-cue transcript, 200 shuffled mixes of all formats, live email edits and every export.
+
+`test/stress.test.js`:
 
 - **No AI, no server:** the app source is scanned for `fetch`, XHR, WebSockets, beacons and AI provider names; the parser is run with the network stubbed to throw; the same notes must give byte-identical output.
 - **Formatting abuse:** ALL CAPS, no punctuation at all, bullets / numbers / checkboxes / headings, duplicate lines, decimals and versions (`$12.5k`, `v2.1`), Windows line endings.
@@ -57,13 +139,15 @@ Pronouns never decide an owner by gender. "he'll send logs" goes to the one pers
 - **Size and speed:** 2,000 lines in under 3 seconds, a 400-repeat run-on line, and five inputs built to trigger catastrophic regex backtracking.
 - **Fuzz:** 500 seeded random note sets (mixed separators, some in caps). Every run must not throw, must capture every line and must never print `undefined`, `NaN` or `Invalid Date`.
 
-### Known limits
+### What it does not do
 
-These are tested too, so they stay visible rather than silent:
+Being rules, not a model, has limits. These are tested so they stay visible:
 
-- A first name that is also a common word (Will, May) isn't read as a person; the line becomes a Review row and a question.
-- A lowercase word with a non-role note in brackets ("pricing (rough)") isn't a person; same fallback.
-- Rules are English only, and `5/6` is read month-first (with a question asking which was meant).
+- **Other languages are flagged, not read.** Hindi, Japanese or Spanish notes keep every line as a Review row, with a question saying the rules only read English.
+- **It reads patterns, not meaning.** A sentence that commits to something in an unusual way ("happy to take a stab at the deck") lands as a Review row and a question, not a guess.
+- **"Can you…" goes to the most likely person.** In a transcript the asker is known, but who is being asked is inferred from who speaks next.
+- **Ambiguous dates are asked, not chosen.** `5/6` is read month-first and comes with a question.
+- **Roles come from `Name (Role)` or speaker headings.** A role mentioned only in passing prose isn't picked up.
 
 All of this lives in [`src/lib/parseNotes.js`](src/lib/parseNotes.js) and is covered by tests.
 
@@ -72,24 +156,26 @@ All of this lives in [`src/lib/parseNotes.js`](src/lib/parseNotes.js) and is cov
 ```bash
 npm install
 npm run dev     # http://localhost:5173
-npm test        # 72 parser and stress tests
+npm test        # 97 parser, format and stress tests
 npm run build   # static build in dist/
 ```
 
-Deploys to Vercel as a static Vite app (`vercel.json` included).
+Deploys as a static site: GitHub Pages through `.github/workflows/pages.yml`, or Vercel (`vercel.json` included).
 
 ## Project layout
 
 ```
 src/
-  lib/parseNotes.js     rules engine: notes -> clauses, items, questions, email
-  lib/exporters.js      Markdown, CSV and recap exports, copy and download helpers
+  lib/preprocess.js     reads structure: transcripts, chat exports, minutes, email threads
+  lib/parseNotes.js     rules engine: lines -> items, questions, email; tracker edits -> email
+  lib/exporters.js      Markdown, CSV, Notion, Linear, .ics and recap exports
   lib/storage.js        saved calls in localStorage
-  lib/example.js        the Lakeshore CU challenge notes
+  lib/example.js        three demo inputs: the challenge notes, a transcript, an email thread
   lib/tones.js          status and line-kind colours
   components/           Sidebar, NotesPanel, CoverageMap, Tracker, EmailDraft, Questions, ui
 test/parseNotes.test.js the challenge example and other calls
-test/stress.test.js     59 cases that try to break the rules engine
+test/stress.test.js     60 cases that try to break the rules engine
+test/universal.test.js  every input format, edits and exports
 docs/design-system.md   the design rules, one sentence each with its reason
 ```
 

@@ -315,7 +315,9 @@ export function parseNotes(text, opt = {}) {
     const tm = t.match(/^(?:we\s+)?(?:went over|discussed|covered|reviewed|walked (?:them )?through|talked (?:about|through)|demo(?:ed)?)\s+(?:the\s+)?(.+)$/i);
     if (tm) { email.topic = email.topic || clean(tm[1]); c.maps.push('Email: topic'); c.kind = 'context'; hit = true; }
     // sentiment
-    const sm = t.match(/\b(happy|liked|loved|impressed|excited|pleased|keen|concerned|worried|frustrated|unhappy|annoyed|disappointed|clunky|confusing|buggy|slow|underwhelmed|confused)\b(?:\s+(?:with|about|by|w)\b)?\s*(?:the\s+|our\s+)?(\p{L}+)?/iu);
+    // "happy to take a stab at the deck" is an offer, not a mood: let it fall through to the commitment rules or Review
+    const offer = /\b(?:happy|glad|keen|excited|pleased)\s+to\s+(?!hear|see|be\b|meet|help\b|chat|connect|join|have\b)\p{L}/iu.test(t);
+    const sm = !offer && t.match(/\b(happy|liked|loved|impressed|excited|pleased|keen|concerned|worried|frustrated|unhappy|annoyed|disappointed|clunky|confusing|buggy|slow|underwhelmed|confused)\b(?:\s+(?:with|about|by|w)\b)?\s*(?:the\s+|our\s+)?(\p{L}+)?/iu);
     if (sm) {
       const flipped = /\b(not|isn'?t|wasn'?t|aren'?t|weren'?t|no longer|never)\s+(?:\w+\s+)?$/i.test(t.slice(0, sm.index));
       const pos = /happy|liked|loved|impressed|excited|pleased|keen/i.test(sm[1]) && !flipped;

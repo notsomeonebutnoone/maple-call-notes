@@ -185,6 +185,13 @@ describe('text the rules cannot read', () => {
     expect(asks(r, /don’t look like English/)).toBe(true);
   });
 
+  it('a soft offer it cannot read as a promise becomes a Review row and a question, not a mood', () => {
+    const r = run('call w/ Dana (COO), acme, tues. happy to take a stab at the deck.');
+    expect(item(r, /stab at the deck/)).toMatchObject({ type: 'Review' });
+    expect(asks(r, /couldn’t place/)).toBe(true);
+    expect(r.email.body).not.toMatch(/Glad the/);
+  });
+
   it('pure small talk makes no rows and no questions', () => {
     const r = run('um so yeah. sounds good. thanks everyone!');
     expect(r.items).toHaveLength(0);
